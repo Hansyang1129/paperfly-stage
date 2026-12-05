@@ -28,6 +28,9 @@ final class WorkbenchUi {
     static Drawable glass(Context c,float radius){
         return glass(c,radius,0xd61a1d22,0xe6121418,RIM,0x18ffffff);
     }
+    static Drawable glassBorderless(Context c,float radius){
+        return glass(c,radius,0xd61a1d22,0xe6121418,0,0x18ffffff);
+    }
     static Drawable glassPanel(Context c,float radius,boolean frosted){
         return glass(c,radius,frosted?0xbe1b1e24:0xee191c21,frosted?0xcf13161b:0xf5111317,
                 RIM,frosted?0x1cffffff:0x14ffffff);
@@ -35,7 +38,7 @@ final class WorkbenchUi {
     private static Drawable glass(Context c,float radius,int startTint,int endTint,int rim,int highlight){
         GradientDrawable base=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{startTint,endTint});
         base.setCornerRadius(dp(c,radius));
-        base.setStroke(Math.max(1,dp(c,.75f)),rim);
+        if(rim!=0)base.setStroke(Math.max(1,dp(c,.75f)),rim);
         GradientDrawable sheen=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{highlight,0x06ffffff,0x00ffffff});
         sheen.setCornerRadius(dp(c,radius));
         return new LayerDrawable(new Drawable[]{base,sheen});
