@@ -2244,7 +2244,7 @@ public final class StageActivity extends Activity {
             memoryRows.removeAllViews();
             addMemoryRow("系统可用 / 总内存",systemMemory[0]>=0&&systemMemory[1]>0?memorySize(systemMemory[0])+" / "+memorySize(systemMemory[1]):"暂不可用");
             addMemoryRow("工作台与已加入应用",total<0?"暂不可用":"约 "+memorySize(total));
-            Bundle usage=memoryUsage();addMemoryRow("开放工作台",usage==null?"暂不可用":memorySize(usage.getLong(MemorySampler.HOST,-1)));
+            Bundle usage=memoryUsage();addMemoryRow("纸飞工作台",usage==null?"暂不可用":memorySize(usage.getLong(MemorySampler.HOST,-1)));
             addMemoryRow("内置服务",usage==null?"暂不可用":memorySize(usage.getLong(MemorySampler.HELPER,-1)));
             for(int i=0;i<slots.size();i++)for(AppWindow w:windows)if(slots.slotOf(w.id)==i)addMemoryRow(w.name+(i==0?" · 主窗":""),usage==null?"暂不可用":memorySize(usage.getLong(ComponentName.unflattenFromString(w.component).getPackageName(),-1)));
         }

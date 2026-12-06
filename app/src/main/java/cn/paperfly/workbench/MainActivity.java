@@ -238,7 +238,7 @@ public final class MainActivity extends Activity {
     }
     private void openActivation(){startActivity(new Intent(this,WirelessActivationActivity.class));}
     private void helpPanel(){
-        WorkbenchDialog dialog=new WorkbenchDialog(this,"帮助与设置","开放工作台 · "+BuildConfig.VERSION_NAME,400);
+        WorkbenchDialog dialog=new WorkbenchDialog(this,"帮助与设置","纸飞工作台 · "+BuildConfig.VERSION_NAME,400);
         if(workspaceLoaded){
             boolean enabled=library.autoImportRecentApps;
             dialog.switchRow(WorkbenchIcon.Kind.APPS,getString(R.string.home_auto_import_recent),

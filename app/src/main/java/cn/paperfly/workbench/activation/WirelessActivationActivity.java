@@ -243,11 +243,11 @@ public final class WirelessActivationActivity extends Activity implements Wirele
     }
     private void openNotificationSettings(){
         Intent intent=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());
-        try{startActivity(intent);}catch(Exception unavailable){Toast.makeText(this,"请在系统设置中开启开放工作台的通知权限",Toast.LENGTH_LONG).show();}
+        try{startActivity(intent);}catch(Exception unavailable){Toast.makeText(this,"请在系统设置中开启纸飞工作台的通知权限",Toast.LENGTH_LONG).show();}
     }
     private void copyDiagnostics(){
         String report=ActivationDiagnostics.get(this).exportReport(this);
-        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("开放工作台激活诊断",report));
+        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("纸飞工作台激活诊断",report));
         Toast.makeText(this,"已复制激活诊断信息（不含配对码与密钥）",Toast.LENGTH_LONG).show();
     }
     private void showAdvanced(boolean show){advancedVisible=show;if(advanced!=null)advanced.setVisibility(show?View.VISIBLE:View.GONE);if(advancedToggle!=null)advancedToggle.setText(show?"收起高级选项  ⌃":"高级选项  ›");}
