@@ -41,13 +41,17 @@ final class CanvasSize {
     }
     static int stableBufferEdge(int width,int height,float density,int windowCount,cn.paperfly.workbench.model.WorkspaceStyle style){
         int edge=1920;
-        for(boolean swap:new boolean[]{false,true})for(boolean fullscreen:new boolean[]{false,true}){
-            int w=swap?height:width,h=swap?width:height;
-            StageLayout layout=new StageLayout(w,h,density,fullscreen,windowCount,style);
-            layout.dockInset=fullscreen?0:Math.round(layout.dockInsetDp()*density);
-            StageLayout.Bounds target=layout.canvasTarget(0,0);
-            edge=Math.max(edge,(int)Math.ceil(Math.max(target.width(),target.height())));
-        }
+        cn.paperfly.workbench.model.WorkspaceStyle[] candidates=style.railHidden
+                ?new cn.paperfly.workbench.model.WorkspaceStyle[]{style}
+                :new cn.paperfly.workbench.model.WorkspaceStyle[]{style,style.withRailHidden(true)};
+        for(cn.paperfly.workbench.model.WorkspaceStyle candidate:candidates)
+            for(boolean swap:new boolean[]{false,true})for(boolean fullscreen:new boolean[]{false,true}){
+                int w=swap?height:width,h=swap?width:height;
+                StageLayout layout=new StageLayout(w,h,density,fullscreen,windowCount,candidate);
+                layout.dockInset=fullscreen?0:Math.round(layout.dockInsetDp()*density);
+                StageLayout.Bounds target=layout.canvasTarget(0,0);
+                edge=Math.max(edge,(int)Math.ceil(Math.max(target.width(),target.height())));
+            }
         return Math.min(3200,(edge+1)/2*2);
     }
     /** Increasing space doesn't require a density change (which relaunches many Android apps). */

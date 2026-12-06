@@ -20,7 +20,9 @@ final class StageMenu {
         void pairAxis();
         void focusWorkbench();
         void replaceTile();
+        void toggleRailVisibility();
         void dock();
+        void keepScreenOn();
         void shortcuts();
         void back();
         void fullscreen();
@@ -51,19 +53,22 @@ final class StageMenu {
         return create(activity,anchor,app,memory,fullscreen,multiMember,railActive,railActivityEditable,cardCommands,false,false,actions,null,null);
     }
     static WorkbenchDialog create(Activity activity,View anchor,String app,String memory,boolean fullscreen,boolean multiMember,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis,Actions actions,Runnable collapseControls,String revealHint){
+        return create(activity,anchor,app,memory,fullscreen,multiMember,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,false,false,actions,collapseControls,revealHint);
+    }
+    static WorkbenchDialog create(Activity activity,View anchor,String app,String memory,boolean fullscreen,boolean multiMember,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis,boolean keepScreenOn,boolean railHidden,Actions actions,Runnable collapseControls,String revealHint){
         boolean hasApp=app!=null;
-        StageMenuPresentation presentation=new StageMenuPresentation(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis);
+        StageMenuPresentation presentation=new StageMenuPresentation(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden);
         WorkbenchDialog d=new WorkbenchDialog(activity,parallelMode?"多任务":"工作台",null,480).anchoredTo(anchor).menuSurface();
         headerRow(d,hasApp?app:(parallelMode?"多任务":"工作台"),hasApp,memory,actions::memory);
-        topCards(d,presentation.topRows(),parallelMode,actions);
+        topCards(d,presentation.topRows(),parallelMode,railHidden,actions);
         LinearLayout columns=new LinearLayout(d.getContext());columns.setBaselineAligned(false);
         LinearLayout.LayoutParams columnsParams=new LinearLayout.LayoutParams(-1,-2);
         columnsParams.topMargin=WorkbenchUi.dp(d.getContext(),12);
         if(hasApp){
-            LinearLayout current=group(d,parallelMode?"当前窗口":"当前应用",presentation.currentApplicationRows(),parallelMode,actions);
+            LinearLayout current=group(d,parallelMode?"当前窗口":"当前应用",presentation.currentApplicationRows(),parallelMode,railHidden,actions);
             columns.addView(current,new LinearLayout.LayoutParams(0,-2,1));
         }
-        LinearLayout workspace=group(d,parallelMode?"多任务":"工作台",presentation.workspaceRows(),parallelMode,actions);
+        LinearLayout workspace=group(d,parallelMode?"多任务":"工作台",presentation.workspaceRows(),parallelMode,railHidden,actions);
         LinearLayout.LayoutParams workspaceParams=new LinearLayout.LayoutParams(0,-2,1);
         if(hasApp)workspaceParams.leftMargin=WorkbenchUi.dp(d.getContext(),10);
         columns.addView(workspace,workspaceParams);
@@ -144,12 +149,12 @@ final class StageMenu {
         lp.height=WorkbenchUi.dp(c,42);
         button.setLayoutParams(lp);
     }
-    private static void topCards(WorkbenchDialog d,List<StageMenuPresentation.Row> rows,boolean parallelMode,Actions actions){
+    private static void topCards(WorkbenchDialog d,List<StageMenuPresentation.Row> rows,boolean parallelMode,boolean railHidden,Actions actions){
         Context c=d.getContext();LinearLayout cards=new LinearLayout(c);cards.setBaselineAligned(false);
         LinearLayout.LayoutParams cardsParams=new LinearLayout.LayoutParams(-1,-2);
         cardsParams.topMargin=WorkbenchUi.dp(c,12);
         for(StageMenuPresentation.Row row:rows){
-            Action action=action(row,parallelMode,actions);LinearLayout card=WorkbenchUi.column(c);card.setGravity(Gravity.CENTER);
+            Action action=action(row,parallelMode,railHidden,actions);LinearLayout card=WorkbenchUi.column(c);card.setGravity(Gravity.CENTER);
             card.setPadding(WorkbenchUi.dp(c,6),WorkbenchUi.dp(c,10),WorkbenchUi.dp(c,6),WorkbenchUi.dp(c,10));
             card.setBackground(WorkbenchUi.touchBorder(c,row.backgroundColor(),row.borderColor(),16));
             card.setFocusable(true);card.setEnabled(row.enabled);card.setAlpha(row.enabled?1f:.38f);
@@ -162,13 +167,13 @@ final class StageMenu {
         }
         d.body.addView(cards,cardsParams);
     }
-    private static LinearLayout group(WorkbenchDialog d,String label,List<StageMenuPresentation.Row> rows,boolean parallelMode,Actions actions){
+    private static LinearLayout group(WorkbenchDialog d,String label,List<StageMenuPresentation.Row> rows,boolean parallelMode,boolean railHidden,Actions actions){
         Context c=d.getContext();LinearLayout group=WorkbenchUi.column(c);
         TextView heading=WorkbenchUi.text(c,label,11,0x85e0e4ea);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));heading.setPadding(WorkbenchUi.dp(c,8),0,0,WorkbenchUi.dp(c,4));group.addView(heading);
-        for(StageMenuPresentation.Row row:rows)command(d,group,action(row,parallelMode,actions));
+        for(StageMenuPresentation.Row row:rows)command(d,group,row,action(row,parallelMode,railHidden,actions));
         return group;
     }
-    private static Action action(StageMenuPresentation.Row row,boolean parallelMode,Actions actions){
+    private static Action action(StageMenuPresentation.Row row,boolean parallelMode,boolean railHidden,Actions actions){
         switch(row.command){
             case MULTITASK:return new Action(WorkbenchIcon.Kind.MULTITASK,row.label,row.checked?"返回工作台侧栏布局":"最多四个窗口同时平铺",row.checked?"已开启":"工作台",actions::multitask);
             case LAYOUT:return new Action(WorkbenchIcon.Kind.APPS,row.label,"分屏或自由排列",actions::freeform);
@@ -185,19 +190,33 @@ final class StageMenu {
                     !row.enabled?"多任务模式无侧栏":row.checked?"侧栏画面持续更新，功耗增加":"暂停侧栏画面，降低功耗，点选时恢复",
                     !row.enabled?"无侧栏":row.checked?"功耗增加":"降低功耗",actions::railActivity);
             case APPEARANCE:return new Action(WorkbenchIcon.Kind.APPEARANCE,row.label,"外观、背景与显示比例","定制样式",actions::appearance);
+            case KEEP_SCREEN_ON:return new Action(WorkbenchIcon.Kind.SCREEN_ON,row.label,
+                    row.checked?"工作台前台期间保持屏幕常亮，点按关闭":"工作台前台期间保持屏幕常亮，默认跟随系统息屏",
+                    row.checked?"已开启":"已关闭",actions::keepScreenOn);
+            case TOGGLE_RAIL:return new Action(WorkbenchIcon.Kind.SIDEBAR,row.label,
+                    railHidden?"恢复侧边卡片栏":"隐藏侧边卡片栏，扩展主应用横向宽度",actions::toggleRailVisibility);
             case DOCK_SETTINGS:return new Action(WorkbenchIcon.Kind.DOCK,row.label,"固定与自动隐藏",actions::dock);
             case APP_COMBINATIONS:return new Action(WorkbenchIcon.Kind.COLLECTION,row.label,"保存与一键打开",actions::combinations);
             case SHORTCUTS:return new Action(WorkbenchIcon.Kind.KEYBOARD,row.label,"查看操作方式",actions::shortcuts);
             default:throw new AssertionError(row.command);
         }
     }
-    private static void command(WorkbenchDialog d,LinearLayout group,Action action){
+    private static void command(WorkbenchDialog d,LinearLayout group,StageMenuPresentation.Row spec,Action action){
         Context c=d.getContext();LinearLayout row=new LinearLayout(c);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(WorkbenchUi.dp(c,44));row.setPadding(WorkbenchUi.dp(c,8),WorkbenchUi.dp(c,6),WorkbenchUi.dp(c,8),WorkbenchUi.dp(c,6));
-        row.setBackground(WorkbenchUi.touch(c,0,11));row.setFocusable(true);row.setContentDescription(action.label+"，"+action.description);row.setTooltipText(action.description);
-        ImageView icon=WorkbenchUi.icon(c,action.icon,0xc8e4e8ef);
+        row.setBackground(WorkbenchUi.touch(c,0,11));row.setFocusable(true);row.setContentDescription(spec.contentDescription(action.description));row.setTooltipText(action.description);
+        boolean activeToggle=spec.toggle&&spec.checked&&spec.enabled;
+        ImageView icon=WorkbenchUi.icon(c,action.icon,activeToggle?WorkbenchUi.ACCENT:0xc8e4e8ef);
         row.addView(icon,new LinearLayout.LayoutParams(WorkbenchUi.dp(c,18),WorkbenchUi.dp(c,18)));
         TextView label=WorkbenchUi.text(c,action.label,14,WorkbenchUi.INK);label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));label.setMaxLines(1);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams labelParams=new LinearLayout.LayoutParams(0,-2,1);labelParams.leftMargin=WorkbenchUi.dp(c,10);row.addView(label,labelParams);
+        if(action.status!=null){
+            TextView status=WorkbenchUi.text(c,action.status,11,activeToggle?WorkbenchUi.ACCENT:WorkbenchUi.MUTED);
+            status.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            status.setMaxLines(1);
+            LinearLayout.LayoutParams statusParams=new LinearLayout.LayoutParams(-2,-2);
+            statusParams.leftMargin=WorkbenchUi.dp(c,6);
+            row.addView(status,statusParams);
+        }
         group.addView(row);row.setOnClickListener(v->d.runAfterDismiss(action.action));
     }
 }

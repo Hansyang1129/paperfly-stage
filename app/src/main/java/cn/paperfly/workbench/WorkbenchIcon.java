@@ -11,7 +11,7 @@ import android.graphics.drawable.Drawable;
 final class WorkbenchIcon extends Drawable {
     enum Kind { BACK, MORE, CLOSE, FULLSCREEN, APPS, COLLECTION, APPEARANCE, SPLIT, MEMORY,
         REMOVE, EXIT, PLUS, CHECK, NEXT, SAVE, RENAME, SHORTCUT, TRASH, IMAGE, MENU, SWITCH_MODE, MULTITASK, LAYOUT_GRID,
-        FOLDER, SEARCH, SORT, CHEVRON_DOWN, LIVE, DOCK, KEYBOARD, RESIZE }
+        FOLDER, SEARCH, SORT, CHEVRON_DOWN, LIVE, DOCK, KEYBOARD, RESIZE, SCREEN_ON, SIDEBAR }
     private final Kind kind;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
@@ -40,6 +40,13 @@ final class WorkbenchIcon extends Drawable {
             case FULLSCREEN: line(canvas,8.5f,4,4.5f,4,4.5f,8.5f);line(canvas,15.5f,4,19.5f,4,19.5f,8.5f);line(canvas,4.5f,15.5f,4.5f,19.5f,8.5f,19.5f);line(canvas,15.5f,19.5f,19.5f,19.5f,19.5f,15.5f);break;
             case APPS: for(float x=4.5f;x<=14;x+=9)for(float y=4.5f;y<=14;y+=9)canvas.drawRoundRect(x,y,x+6,y+6,1.8f,1.8f,paint);break;
             case LIVE: line(canvas,13,3.5f,5.5f,13,12,13,11,20.5f,18.5f,11,12,11,13,3.5f);break;
+            case SCREEN_ON:
+                canvas.drawCircle(12,12,4f,paint);
+                canvas.drawLine(12,3.2f,12,5.6f,paint);canvas.drawLine(12,18.4f,12,20.8f,paint);
+                canvas.drawLine(3.2f,12,5.6f,12,paint);canvas.drawLine(18.4f,12,20.8f,12,paint);
+                canvas.drawLine(5.8f,5.8f,7.5f,7.5f,paint);canvas.drawLine(16.5f,16.5f,18.2f,18.2f,paint);
+                canvas.drawLine(18.2f,5.8f,16.5f,7.5f,paint);canvas.drawLine(7.5f,16.5f,5.8f,18.2f,paint);
+                break;
             case DOCK:
                 canvas.drawRoundRect(3.5f,14,20.5f,20,3,3,paint);
                 paint.setStyle(Paint.Style.FILL);
@@ -56,6 +63,10 @@ final class WorkbenchIcon extends Drawable {
             case RESIZE:
                 line(canvas,19,11,19,19,11,19);
                 canvas.drawLine(18.5f,18.5f,12,12,paint);
+                break;
+            case SIDEBAR:
+                canvas.drawRoundRect(3.5f,4.5f,20.5f,19.5f,2.5f,2.5f,paint);
+                canvas.drawLine(9f,4.5f,9f,19.5f,paint);
                 break;
             case COLLECTION: canvas.drawRoundRect(3.5f,7.5f,16.5f,20,2.5f,2.5f,paint);line(canvas,7.5f,4,19.5f,4,20.5f,5,20.5f,16.5f);break;
             case FOLDER: line(canvas,4,7,9.5f,7,11.5f,9,20,9,20,18.5f,4,18.5f,4,7);break;

@@ -111,6 +111,11 @@ public class WorkbenchService extends IWorkbenchService.Stub {
         try{return recentTasks.applications();}finally{Binder.restoreCallingIdentity(identity);}
     }
 
+    @Override public synchronized Bundle runningBackgroundApps(){
+        checkCaller();long identity=Binder.clearCallingIdentity();
+        try{return recentTasks.runningBackgroundApps(cloneApps);}finally{Binder.restoreCallingIdentity(identity);}
+    }
+
     @Override public synchronized Bundle cloneApplications(){
         checkCaller();long identity=Binder.clearCallingIdentity();
         try{return cloneApps.applications();}finally{Binder.restoreCallingIdentity(identity);}

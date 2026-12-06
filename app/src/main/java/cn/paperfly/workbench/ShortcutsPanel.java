@@ -33,6 +33,7 @@ final class ShortcutsPanel {
         shortcutRow(c, keys, "切换到下一个窗口", new String[]{"Alt", "Tab"}, true);
         shortcutRow(c, keys, "切换到上一个窗口", new String[]{"Alt", "Shift", "Tab"}, true);
         shortcutRow(c, keys, "显示 / 隐藏 Dock 栏", new String[]{"Ctrl", "Alt", "D"}, true);
+        shortcutRow(c, keys, "显示 / 隐藏侧栏", new String[]{"Ctrl", "Alt", "R"}, true);
         shortcutRow(c, keys, "添加应用到工作台", new String[]{"Ctrl", "Alt", "N"}, false);
         box.addView(keys);
 

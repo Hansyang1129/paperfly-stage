@@ -75,6 +75,53 @@ public class LiveTaskCompatTest {
         assertEquals(5, manager.requestedDisplay);
     }
 
+    @Test public void runningTasksEnumeratesAndroid11MultiTaskStackAndUsers() throws Exception {
+        StackInfo stack = new StackInfo();
+        stack.taskIds = new int[]{7, 8};
+        stack.taskNames = new String[]{"com.example.a/.Main", "com.example.b/com.example.b.Home"};
+        stack.taskUserIds = new int[]{0, 999};
+        LiveTaskCompat compat = new LiveTaskCompat(new LegacyManager(stack), 30);
+
+        List<LiveTaskCompat.RunningTask> running = compat.runningTasks();
+        assertEquals(2, running.size());
+        assertEquals(0, running.get(0).userId);
+        assertEquals("com.example.a", running.get(0).packageName);
+        assertEquals(1, running.get(0).activityType);
+        assertEquals(999, running.get(1).userId);
+        assertEquals("com.example.b", running.get(1).packageName);
+        assertEquals(1, running.get(1).activityType);
+    }
+
+    @Test public void runningTasksThrowsWhenAndroid11MetadataIsIncomplete() {
+        StackInfo missingNames = new StackInfo();
+        missingNames.taskIds = new int[]{7, 8};
+        missingNames.taskNames = null;
+        missingNames.taskUserIds = new int[]{0, 0};
+        assertThrows(IllegalStateException.class,
+                () -> new LiveTaskCompat(new LegacyManager(missingNames), 30).runningTasks());
+
+        StackInfo mismatchedLength = new StackInfo();
+        mismatchedLength.taskIds = new int[]{7, 8};
+        mismatchedLength.taskNames = new String[]{"com.example.a/.Main"};
+        mismatchedLength.taskUserIds = new int[]{0, 0};
+        assertThrows(IllegalStateException.class,
+                () -> new LiveTaskCompat(new LegacyManager(mismatchedLength), 30).runningTasks());
+
+        StackInfo mixedUnknown = new StackInfo();
+        mixedUnknown.taskIds = new int[]{7, 8};
+        mixedUnknown.taskNames = new String[]{"com.example.a/.Main", "unknown"};
+        mixedUnknown.taskUserIds = new int[]{0, 0};
+        assertThrows(IllegalStateException.class,
+                () -> new LiveTaskCompat(new LegacyManager(mixedUnknown), 30).runningTasks());
+
+        StackInfo negativeUser = new StackInfo();
+        negativeUser.taskIds = new int[]{7, 8};
+        negativeUser.taskNames = new String[]{"com.example.a/.Main", "com.example.b/.Main"};
+        negativeUser.taskUserIds = new int[]{0, -1};
+        assertThrows(IllegalStateException.class,
+                () -> new LiveTaskCompat(new LegacyManager(negativeUser), 30).runningTasks());
+    }
+
     public static class LegacyManager {
         final StackInfo stack;
         StackInfo focused;

@@ -9,9 +9,12 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import cn.paperfly.workbench.model.DraftReloadFilter;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Shell-side adapter. No arbitrary intents, task IDs or commands are accepted from the client. */
 @SuppressLint({"PrivateApi","BlockedPrivateApi"})
@@ -52,6 +55,34 @@ final class RecentTaskAccess {
             }
             result.putBoolean("success",true);result.putStringArrayList("components",components);
         }catch(Exception|LinkageError error){result.putString("detail","无法读取最近应用，请重试或继续上次工作台");}
+        return result;
+    }
+
+    /**
+     * Query genuinely alive standard root tasks (main user + verified clone profiles).
+     * Tasks removed via Recents swipe / clear-all / force-stop disappear from live roots.
+     */
+    Bundle runningBackgroundApps(CloneApplications cloneApps) {
+        Bundle result = new Bundle();
+        try {
+            checkUser();
+            LiveTaskCompat tasks = LiveTaskCompat.connect();
+            Set<String> keys = new LinkedHashSet<>();
+            for (LiveTaskCompat.RunningTask task : tasks.runningTasks()) {
+                if (task.activityType != 1) continue; // ACTIVITY_TYPE_STANDARD only
+                if (task.userId != ownerUser && (cloneApps == null || !cloneApps.isCloneUser(task.userId))) {
+                    continue;
+                }
+                String pkg = task.packageName;
+                if ("cn.paperfly.workbench".equals(pkg) || "com.android.systemui".equals(pkg)) continue;
+                keys.add(DraftReloadFilter.appKey(task.userId, pkg));
+            }
+            result.putBoolean("success", true);
+            result.putStringArrayList("keys", new ArrayList<>(keys));
+        } catch (Exception | LinkageError error) {
+            result.putString("detail", "无法读取运行中的后台应用");
+            android.util.Log.w("WorkbenchLive", "Unable to query running background apps", error);
+        }
         return result;
     }
     /** Resolve again immediately before use: client-supplied/stale task IDs never cross the boundary. */

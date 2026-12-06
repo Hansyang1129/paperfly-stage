@@ -120,6 +120,17 @@ final class RotationHysteresisPolicy {
                  float currentDensity, float stableDensity,
                  boolean autoRotateEnabled, boolean multiWindow,
                  boolean hasSensor, boolean lockedByController) {
+            return sync(surfaceRotation, nowUptimeMs, maxWidth, maxHeight, curWidth, curHeight,
+                    currentDensity, stableDensity, autoRotateEnabled, multiWindow, hasSensor,
+                    lockedByController, false);
+        }
+
+        int sync(int surfaceRotation, long nowUptimeMs,
+                 int maxWidth, int maxHeight, int curWidth, int curHeight,
+                 float currentDensity, float stableDensity,
+                 boolean autoRotateEnabled, boolean multiWindow,
+                 boolean hasSensor, boolean lockedByController,
+                 boolean appOverrideActive) {
             int width = Math.max(1, maxWidth);
             int height = Math.max(1, maxHeight);
             int minPx = Math.min(width, height);
@@ -150,6 +161,13 @@ final class RotationHysteresisPolicy {
                 }
             }
 
+            if (appOverrideActive) {
+                if (!compactPhone || multiWindow || letterboxDetected) {
+                    clearInFlight();
+                    return -1;
+                }
+                return inFlight ? inFlightTargetRotation : surfaceRotation;
+            }
             if (!shouldLockOrientation(autoRotateEnabled, multiWindow, hasSensor, compactPhone, letterboxDetected)) {
                 clearInFlight();
                 return -1;

@@ -92,7 +92,7 @@ final class HomeScreen extends ScrollView implements AutoCloseable {
         LinearLayout words=column();words.addView(text(connect||empty||error!=null?R.string.home_workspace:R.string.home_last,12,0xffb4bac4,true));
         add(words,text(connect?R.string.home_connect_title:error!=null?R.string.home_error_title:empty?R.string.home_empty_title:R.string.home_continue_title,small?25:28,0xfff5f6f8,true),12);
         String detail=connect?s(R.string.home_activation_detail):error!=null?error:current==null?s(R.string.home_loading):
-                empty?s(library.autoImportRecentApps?R.string.home_empty_auto_import_detail:R.string.home_empty_detail):summary(current);
+                empty?s(R.string.home_empty_detail):summary(current);
         TextView description=text(detail,13,0xffc8cdd6,false);description.setMaxLines(error!=null?4:2);description.setEllipsize(TextUtils.TruncateAt.END);description.setLineSpacing(dp(4),1);add(words,description,10);
         if(presentation.showWorkspace&&current!=null&&!empty)add(words,text(countLabel(current),11,0xffdce0e7,true),8);
         if(small&&presentation.showWorkspace&&current!=null&&!empty)add(words,appStrip(current),16);
@@ -165,9 +165,8 @@ final class HomeScreen extends ScrollView implements AutoCloseable {
     private void updateState(){
         if(status==null)return;
         boolean hasCurrent=library!=null&&!library.current.cards.isEmpty();
-        boolean autoImportRecentApps=library!=null&&library.autoImportRecentApps;
         HomePresentation previous=presentation;
-        presentation=HomePresentation.create(authorized,loaded,launching,recentLoading,hasCurrent,autoImportRecentApps,error);
+        presentation=HomePresentation.create(authorized,loaded,launching,recentLoading,hasCurrent,false,error);
         if(previous.primary!=presentation.primary||previous.showWorkspace!=presentation.showWorkspace){render();return;}
         status.setText(authorized?R.string.home_ready:R.string.home_inactive);
         int dotColor=authorized?(dark()?WorkbenchUi.SUCCESS:0xff168a56):(dark()?0xfff2b45a:0xffb56e18);

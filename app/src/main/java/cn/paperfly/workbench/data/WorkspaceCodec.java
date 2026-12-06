@@ -4,6 +4,7 @@ import cn.paperfly.workbench.model.AppDisplayProfile;
 import cn.paperfly.workbench.model.AppTarget;
 import cn.paperfly.workbench.model.DockEntry;
 import cn.paperfly.workbench.model.MenuPreferences;
+import cn.paperfly.workbench.model.ReloadAppPolicy;
 import cn.paperfly.workbench.model.WorkspaceOptions;
 import cn.paperfly.workbench.model.WindowPlacement;
 import java.util.Map;
@@ -25,7 +26,7 @@ import java.util.UUID;
 
 /** Versioned local format. New fields require a schema migration, not silent fallback. */
 public final class WorkspaceCodec {
-    public static final int SCHEMA_VERSION = 17;
+    public static final int SCHEMA_VERSION = 20;
 
     public WorkspaceLibrary decode(String json) throws IOException {
         try {
@@ -40,12 +41,14 @@ public final class WorkspaceCodec {
             Object autoImport = version >= 12 ? root.get("autoImportRecentApps") : false;
             if (!(autoImport instanceof Boolean)) throw new IllegalArgumentException("Invalid automatic import setting");
             MenuPreferences menuPreferences = version >= 14
-                    ? readMenuPreferences(root.getJSONObject("menuPreferences")) : MenuPreferences.DEFAULT;
+                    ? readMenuPreferences(root.getJSONObject("menuPreferences"), version) : MenuPreferences.DEFAULT;
             if (version < 17) menuPreferences = menuPreferences.withRailKeepActive(false);
+            ReloadAppPolicy reloadAppPolicy = version >= 18
+                    ? ReloadAppPolicy.valueOf(requiredString(root, "reloadAppPolicy")) : ReloadAppPolicy.DEFAULT;
             if (version >= 15) {
                 Map<String, AppDisplayProfile> profiles = readDisplayProfiles(root.getJSONObject("displayProfiles"));
                 return new WorkspaceLibrary(readDefinition(root.getJSONObject("current"), version), saved, choices,
-                        (Boolean) autoImport, menuPreferences, profiles);
+                        (Boolean) autoImport, menuPreferences, profiles, reloadAppPolicy);
             }
             return new WorkspaceLibrary(readDefinition(root.getJSONObject("current"),version), saved, choices,
                     (Boolean) autoImport, menuPreferences);
@@ -73,16 +76,18 @@ public final class WorkspaceCodec {
                     .put("portraitChoices", choices)
                     .put("displayProfiles", profiles)
                     .put("autoImportRecentApps", library.autoImportRecentApps)
+                    .put("reloadAppPolicy", library.reloadAppPolicy.name())
                     .put("menuPreferences", writeMenuPreferences(library.menuPreferences)).toString();
         } catch (JSONException error) { throw new IOException("工作台配置无法保存", error); }
     }
 
-    private MenuPreferences readMenuPreferences(JSONObject value) throws JSONException {
+    private MenuPreferences readMenuPreferences(JSONObject value, int version) throws JSONException {
         return new MenuPreferences(
                 requiredBoolean(value, "railKeepActive"),
                 requiredBoolean(value, "workspaceFullscreen"),
                 requiredBoolean(value, "parallelMode"),
-                requiredBoolean(value, "touchGesturesEnabled"));
+                requiredBoolean(value, "touchGesturesEnabled"),
+                version >= 19 && requiredBoolean(value, "keepScreenOn"));
     }
 
     private JSONObject writeMenuPreferences(MenuPreferences preferences) throws JSONException {
@@ -90,7 +95,8 @@ public final class WorkspaceCodec {
                 .put("railKeepActive", preferences.railKeepActive)
                 .put("workspaceFullscreen", preferences.workspaceFullscreen)
                 .put("parallelMode", preferences.parallelMode)
-                .put("touchGesturesEnabled", preferences.touchGesturesEnabled);
+                .put("touchGesturesEnabled", preferences.touchGesturesEnabled)
+                .put("keepScreenOn", preferences.keepScreenOn);
     }
 
     private boolean requiredBoolean(JSONObject value, String key) throws JSONException {
@@ -141,12 +147,13 @@ public final class WorkspaceCodec {
         JSONObject style = value.getJSONObject("style");
         int cardMode=version>=9?style.getInt("cardMode"):version>=2&&style.getBoolean("compactCards")?WorkspaceStyle.CARDS_COMPACT:WorkspaceStyle.CARDS_DEFAULT;
         boolean topRailInPhonePortrait=version>=16?requiredBoolean(style,"topRailInPhonePortrait"):true;
+        boolean railHidden=version>=20?requiredBoolean(style,"railHidden"):false;
         WorkspaceStyle preferences = new WorkspaceStyle(style.getInt("backgroundStart"), style.getInt("backgroundMiddle"),
                 style.getInt("backgroundEnd"), style.getInt("portraitRailDp"), style.getInt("landscapeRailDp"),
                 (float) style.getDouble("maxRailFraction"),version>=2&&style.getBoolean("railRight"),cardMode,
                 version>=2?(float)style.getDouble("primaryScale"):1f,version>=2?style.getString("backgroundUri"):"",
                 version>=3?(float)style.getDouble("aspectRatio"):0,version>=4&&style.getBoolean("wallpaperBackground"),
-                topRailInPhonePortrait);
+                topRailInPhonePortrait,railHidden);
         List<WorkspaceCard> cards = new ArrayList<>();
         JSONArray items = value.getJSONArray("cards");
         for (int i = 0; i < items.length(); i++) {
@@ -236,7 +243,8 @@ public final class WorkspaceCodec {
                 .put("portraitRailDp", style.portraitRailDp).put("landscapeRailDp", style.landscapeRailDp)
                 .put("maxRailFraction", (double) style.maxRailFraction).put("railRight",style.railRight)
                 .put("cardMode",style.cardMode).put("primaryScale",(double)style.primaryScale).put("backgroundUri",style.backgroundUri).put("aspectRatio",(double)style.aspectRatio)
-                .put("wallpaperBackground",style.wallpaperBackground).put("topRailInPhonePortrait",style.topRailInPhonePortrait);
+                .put("wallpaperBackground",style.wallpaperBackground).put("topRailInPhonePortrait",style.topRailInPhonePortrait)
+                .put("railHidden",style.railHidden);
         JSONArray cards = new JSONArray();
         for (WorkspaceCard card : definition.cards) {
             JSONArray apps = new JSONArray();

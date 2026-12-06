@@ -37,5 +37,6 @@ interface IWorkbenchService {
     Bundle openLiveInstanceConfigured(String windowId, String component, int userId, in Surface surface, int width, int height, int density, int hostTask, int bufferEdge, boolean ignoreSizeRestrictions, IBinder session) = 30;
     Bundle reconfigureLiveWindow(int displayId, int width, int height, int density, boolean fullscreen, boolean ignoreSizeRestrictions, IBinder session) = 31;
     Bundle liveInputStatus(IBinder session) = 32;
+    Bundle runningBackgroundApps() = 33;
     void destroy() = 16777114;
 }
