@@ -41,7 +41,7 @@ public final class SoftwareUpdateActivity extends Activity {
         Button back=button("返回主页",false);back.setOnClickListener(v->finish());box.addView(back,new LinearLayout.LayoutParams(-2,dp(48)));space(24);
         ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.ic_workbench);box.addView(icon,new LinearLayout.LayoutParams(dp(72),dp(72)));space(20);
         box.addView(WorkbenchUi.text(this,"软件更新",28,INK));space(10);
-        box.addView(WorkbenchUi.text(this,"开放工作台 · 当前版本 "+BuildConfig.VERSION_NAME,14,MUTED));space(28);
+        box.addView(WorkbenchUi.text(this,"纸飞工作台 · 当前版本 "+BuildConfig.VERSION_NAME,14,MUTED));space(28);
         title=WorkbenchUi.text(this,"正在检查更新…",20,INK);box.addView(title);space(10);
         detail=WorkbenchUi.text(this,checkingSource(),14,MUTED);detail.setLineSpacing(dp(3),1);box.addView(detail);space(16);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setVisibility(View.GONE);box.addView(progress,new LinearLayout.LayoutParams(-1,dp(6)));space(20);
@@ -95,11 +95,11 @@ public final class SoftwareUpdateActivity extends Activity {
     private void install(){
         if(busy||downloaded==null||release==null||closed)return;
         if(!getPackageManager().canRequestPackageInstalls()){
-            title.setText("允许安装工作台更新");detail.setText("请在下一页允许“开放工作台”安装应用，返回后继续安装。");
+            title.setText("允许安装工作台更新");detail.setText("请在下一页允许“纸飞工作台”安装应用，返回后继续安装。");
             idle("前往允许安装",()->{
                 awaitingPermission=true;
                 try{startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())),41);}
-                catch(RuntimeException error){awaitingPermission=false;title.setText("无法打开安装设置");detail.setText("可在系统设置中允许开放工作台安装应用后重试。");idle("重试安装",this::install);}
+                catch(RuntimeException error){awaitingPermission=false;title.setText("无法打开安装设置");detail.setText("可在系统设置中允许纸飞工作台安装应用后重试。");idle("重试安装",this::install);}
             });return;
         }
         working("正在准备安装…");
@@ -111,7 +111,7 @@ public final class SoftwareUpdateActivity extends Activity {
                     Uri uri=Uri.parse("content://"+getPackageName()+".updates/verified.apk");
                     Intent intent=new Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(uri,"application/vnd.android.package-archive")
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_RETURN_RESULT,true);
-                    startActivityForResult(intent,42);title.setText("请在系统页面完成安装");detail.setText("安装完成后重新打开开放工作台。");
+                    startActivityForResult(intent,42);title.setText("请在系统页面完成安装");detail.setText("安装完成后重新打开纸飞工作台。");
                 }catch(RuntimeException error){title.setText("无法打开系统安装程序");detail.setText("请稍后重试安装。");}
             });}catch(Exception error){downloaded=null;error("更新包不可安装",error,this::download);}
         });
