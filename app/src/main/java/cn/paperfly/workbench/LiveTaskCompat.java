@@ -158,6 +158,19 @@ final class LiveTaskCompat {
             return (int) window.getClass().getMethod("getWindowingMode").invoke(window);
         }
 
+        String windowingModeName() {
+            try {
+                Object window = windowConfiguration();
+                int mode = (int) window.getClass().getMethod("getWindowingMode").invoke(window);
+                Object name = window.getClass()
+                        .getMethod("windowingModeToString", int.class)
+                        .invoke(null, mode);
+                return name instanceof String ? (String) name : null;
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+                return null;
+            }
+        }
+
         Rect bounds() throws ReflectiveOperationException {
             Object window = windowConfiguration();
             return new Rect((Rect) window.getClass().getMethod("getBounds").invoke(window));

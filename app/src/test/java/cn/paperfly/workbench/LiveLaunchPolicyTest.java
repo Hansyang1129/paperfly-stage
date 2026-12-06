@@ -74,4 +74,40 @@ public final class LiveLaunchPolicyTest {
         assertEquals("此应用未进入工作台显示器，已撤销窗口",
                 LiveLaunchPolicy.describeMissingTask("com.example.app", 0, 12, Arrays.asList()));
     }
+
+    @Test public void acceptsIsolatedFullscreenAndVendorMagicWindowTasks() {
+        assertTrue(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 0, 0, 0, 1, 1, "fullscreen", new int[]{704}));
+        assertFalse(LiveLaunchPolicy.isVendorMagicWindowMode(1, "fullscreen"));
+
+        assertTrue(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 0, 0, 0, 1, 120, "oplus-magic-windows", new int[]{704}));
+        assertTrue(LiveLaunchPolicy.isVendorMagicWindowMode(120, "oplus-magic-windows"));
+
+        assertTrue(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 0, 0, 0, 1, 103, "magic-window", new int[]{704}));
+        assertTrue(LiveLaunchPolicy.isVendorMagicWindowMode(103, "magic-window"));
+    }
+
+    @Test public void rejectsSystemSplitFreeformZoomPipAndSharedRootsForResume() {
+        for (int mode : new int[]{0, 2, 5, 6}) {
+            assertFalse(LiveLaunchPolicy.isVendorMagicWindowMode(mode, "oplus-magic-windows"));
+            assertFalse(LiveLaunchPolicy.isIsolatedResumeTarget(
+                    704, 704, 0, 0, 0, 1, mode, "oplus-magic-windows", new int[]{704}));
+        }
+        assertFalse(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 0, 0, 0, 1, 100, "oplus-zoom", new int[]{704}));
+        assertFalse(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 0, 0, 0, 1, 102, "unknown-mode", new int[]{704}));
+        assertFalse(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 0, 0, 0, 1, 120, null, new int[]{704}));
+        assertFalse(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 0, 0, 0, 1, 120, "oplus-magic-windows", new int[]{704, 705}));
+        assertFalse(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 0, 0, 0, 2, 120, "oplus-magic-windows", new int[]{704}));
+        assertFalse(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 12, 0, 0, 1, 120, "oplus-magic-windows", new int[]{704}));
+        assertFalse(LiveLaunchPolicy.isIsolatedResumeTarget(
+                704, 704, 0, 999, 0, 1, 120, "oplus-magic-windows", new int[]{704}));
+    }
 }
