@@ -17,6 +17,10 @@ public final class LiveInputCompatibilityTest {
         assertFalse(LiveInputCompatibility.needsSecureInputGuide("Xiaomi",2000,null,false));
     }
     @Test public void rootAndOtherManufacturersAreNotMisreported(){
+        assertTrue(LiveInputCompatibility.mayNeedSecureInputGuide("Xiaomi",2000));
+        assertFalse(LiveInputCompatibility.mayNeedSecureInputGuide("Xiaomi",0));
+        assertFalse(LiveInputCompatibility.mayNeedSecureInputGuide("HONOR",2000));
+        assertFalse(LiveInputCompatibility.mayNeedSecureInputGuide("Google",2000));
         assertFalse(LiveInputCompatibility.needsSecureInputGuide("Xiaomi",0,"0",false));
         assertFalse(LiveInputCompatibility.needsSecureInputGuide("HONOR",2000,"0",false));
         assertFalse(LiveInputCompatibility.needsSecureInputGuide("Google",2000,"0",false));

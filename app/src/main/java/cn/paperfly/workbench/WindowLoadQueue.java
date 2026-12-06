@@ -38,5 +38,13 @@ final class WindowLoadQueue<K> {
     }
     void interaction(long now){nextAt=Math.max(nextAt,now+INTERACTION_MS);}
     boolean busy(){return active!=null||!pending.isEmpty();}
+    long nextDelayMs(long now){
+        if(active!=null){
+            if(!opened)return -1L;
+            return Math.max(0L,deadline-now);
+        }
+        if(pending.isEmpty())return -1L;
+        return Math.max(0L,nextAt-now);
+    }
     private void finish(long now){active=null;nextAt=Math.max(nextAt,now+settle);}
 }

@@ -23,13 +23,30 @@ final class LiveDisplay {
     }
 
     static int virtualDisplayFlags(Class<?> displayManagerClass, int baseFlags) {
+        int ownDisplayGroup = optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP");
+        // ALWAYS_UNLOCKED is only valid alongside OWN_DISPLAY_GROUP and instructs SystemUI's
+        // KeyguardDisplayManager to skip KeyguardPresentation on our embedded virtual displays.
+        int alwaysUnlocked = ownDisplayGroup != 0
+                ? optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED")
+                : 0;
         int flags = baseFlags
                 | optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH")
                 | optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_TRUSTED")
-                | optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP");
+                | ownDisplayGroup
+                | alwaysUnlocked;
         // Independent focus can strand the IME client on a card that is no longer selected.
         return LiveFocusPolicy.withSharedFocus(flags,
                 optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_OWN_FOCUS"));
+    }
+
+    static int stripAlwaysUnlockedFlag(Class<?> displayManagerClass, int flags) {
+        return flags & ~optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED");
+    }
+
+    static int stripOptionalFlags(Class<?> displayManagerClass, int flags) {
+        return flags & ~(optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_TRUSTED")
+                | optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP")
+                | optionalFlag(displayManagerClass, "VIRTUAL_DISPLAY_FLAG_ALWAYS_UNLOCKED"));
     }
 
     static float resolveRefreshRate(float activeRefreshRate, float[] supportedRefreshRates) {
@@ -72,39 +89,62 @@ final class LiveDisplay {
         return create(manager, packageName, width, height, density, surface, flags, ignoreSize);
     }
 
+    @FunctionalInterface
+    interface DisplayCreator<T> {
+        T create(int flags, boolean allowIgnoreSize);
+    }
+
     static VirtualDisplay create(DisplayManager manager, String packageName, int width, int height,
             int density, Surface surface, int flags, boolean ignoreSizeRestrictions) {
         String name = "OpenWorkbench " + packageName;
         float refreshRate = Build.VERSION.SDK_INT >= 34 ? hostRefreshRate(manager) : 0f;
         boolean ignoreSize = Build.VERSION.SDK_INT >= 36 && ignoreSizeRestrictions;
         if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                VirtualDisplay display = createWithConfig(manager, name, width, height, density, surface,
-                        flags, refreshRate, ignoreSize);
-                if (display != null) return display;
-            } catch (SecurityException denied) {
-                int ordinaryFlags = stripOptionalFlags(flags);
-                if (ordinaryFlags == flags) throw denied;
-                Log.i("WorkbenchLive", "Using ordinary virtual display after optional flags were denied");
-                VirtualDisplay fallback = createWithConfig(manager, name, width, height, density, surface,
-                        ordinaryFlags, refreshRate, false);
-                if (fallback != null) return fallback;
-            }
+            VirtualDisplay display = createWithFallback(DisplayManager.class, flags, ignoreSize,
+                    (activeFlags, allowIgnore) -> createWithConfig(
+                            manager, name, width, height, density, surface, activeFlags, refreshRate, allowIgnore));
+            if (display != null) return display;
         }
+        return createWithFallback(DisplayManager.class, flags, false,
+                (activeFlags, allowIgnore) -> manager.createVirtualDisplay(
+                        name, width, height, density, surface, activeFlags));
+    }
+
+    static <T> T createWithFallback(Class<?> displayManagerClass, int flags, boolean ignoreSize,
+            DisplayCreator<T> creator) {
+        int activeFlags = flags;
         try {
-            return manager.createVirtualDisplay(name, width, height, density, surface, flags);
-        } catch (SecurityException denied) {
-            // Some Android releases expose these flags but do not grant them to shell.
-            int ordinaryFlags = stripOptionalFlags(flags);
-            if (ordinaryFlags == flags) throw denied;
-            Log.i("WorkbenchLive", "Using ordinary virtual display after optional flags were denied");
-            return manager.createVirtualDisplay(name, width, height, density, surface, ordinaryFlags);
+            return creator.create(activeFlags, ignoreSize);
+        } catch (SecurityException | IllegalArgumentException firstError) {
+            int withoutAlwaysUnlocked = stripAlwaysUnlockedFlag(displayManagerClass, activeFlags);
+            if (withoutAlwaysUnlocked != activeFlags) {
+                logInfo("Retrying virtual display without ALWAYS_UNLOCKED");
+                activeFlags = withoutAlwaysUnlocked;
+                try {
+                    return creator.create(activeFlags, ignoreSize);
+                } catch (SecurityException | IllegalArgumentException secondError) {
+                    return createOrdinary(displayManagerClass, activeFlags, creator, secondError);
+                }
+            }
+            return createOrdinary(displayManagerClass, activeFlags, creator, firstError);
         }
     }
 
-    private static int stripOptionalFlags(int flags) {
-        return flags & ~(optionalFlag(DisplayManager.class, "VIRTUAL_DISPLAY_FLAG_TRUSTED")
-                | optionalFlag(DisplayManager.class, "VIRTUAL_DISPLAY_FLAG_OWN_DISPLAY_GROUP"));
+    private static <T> T createOrdinary(Class<?> displayManagerClass, int flags, DisplayCreator<T> creator,
+            RuntimeException previousError) {
+        // Some Android releases expose these flags but reject or deny them for shell.
+        int ordinaryFlags = stripOptionalFlags(displayManagerClass, flags);
+        if (ordinaryFlags == flags) throw previousError;
+        logInfo("Using ordinary virtual display after optional flags were rejected");
+        return creator.create(ordinaryFlags, false);
+    }
+
+    private static void logInfo(String message) {
+        try {
+            Log.i("WorkbenchLive", message);
+        } catch (RuntimeException ignored) {
+            // Host JVM unit tests do not mock android.util.Log.
+        }
     }
 
     private static VirtualDisplay createWithConfig(DisplayManager manager, String name, int width, int height,

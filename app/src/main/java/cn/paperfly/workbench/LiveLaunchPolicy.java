@@ -1,12 +1,17 @@
 package cn.paperfly.workbench;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Pure-Java launch stability policy: distinguishes stale recent tasks from active system
  * multi-window tasks, polls briefly for launched root task arrival, and formats failure diagnostics.
  */
 final class LiveLaunchPolicy {
+    static final int WINDOWING_MODE_UNDEFINED = 0;
+    static final int WINDOWING_MODE_FULLSCREEN = 1;
+    private static final int ACTIVITY_TYPE_STANDARD = 1;
+    private static final int MAX_AOSP_WINDOWING_MODE = 6;
     static final int LAUNCH_TIMEOUT_SECONDS = 18;
     static final int SETTLE_MAX_ATTEMPTS = 15;
     static final long SETTLE_INTERVAL_MS = 80L;
@@ -26,6 +31,50 @@ final class LiveLaunchPolicy {
     }
 
     private LiveLaunchPolicy() {}
+
+    /**
+     * Vendor tablet "magic window" (single-app parallel split / activity embedding) modes run as
+     * an isolated fullscreen-sized root task on display 0 rather than system multi-window split or
+     * freeform. Allow resuming them into an owned virtual display while continuing to reject AOSP
+     * multi-window, freeform, PiP, and vendor zoom/floating modes.
+     */
+    static boolean isVendorMagicWindowMode(int windowingMode, String windowingModeName) {
+        if (windowingMode <= MAX_AOSP_WINDOWING_MODE || windowingModeName == null) {
+            return false;
+        }
+        String lower = windowingModeName.trim().toLowerCase(Locale.ROOT);
+        if (lower.isEmpty()) {
+            return false;
+        }
+        if (lower.contains("split") || lower.contains("freeform") || lower.contains("zoom")
+                || lower.contains("pip") || lower.contains("pinned") || lower.contains("float")
+                || lower.contains("mini") || lower.contains("compact")) {
+            return false;
+        }
+        return lower.contains("magic-window")
+                || lower.contains("magic_window")
+                || lower.contains("magicwindow");
+    }
+
+    static boolean isResumableFullscreenWindowingMode(int windowingMode, String windowingModeName) {
+        return windowingMode == WINDOWING_MODE_FULLSCREEN
+                || isVendorMagicWindowMode(windowingMode, windowingModeName);
+    }
+
+    /**
+     * Verify a standalone display-0 standard root task that can safely be resumed onto an owned
+     * virtual display, accepting standard fullscreen as well as single-app vendor magic-window
+     * tasks (which are reset out of magic-window mode during restore).
+     */
+    static boolean isIsolatedResumeTarget(int actualId, int expectedId, int display, int owner,
+                                          int expectedUser, int activityType, int windowMode,
+                                          String windowModeName, int[] children) {
+        return expectedId >= 0 && actualId == expectedId && display == 0
+                && owner == expectedUser && expectedUser >= 0
+                && activityType == ACTIVITY_TYPE_STANDARD
+                && isResumableFullscreenWindowingMode(windowMode, windowModeName)
+                && children != null && children.length == 1 && children[0] == expectedId;
+    }
 
     /**
      * Classify a recent-task candidate against live root tasks on the system.

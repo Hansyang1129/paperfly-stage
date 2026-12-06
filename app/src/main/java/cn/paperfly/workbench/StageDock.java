@@ -214,13 +214,8 @@ final class StageDock extends LinearLayout {
         return button;
     }
     private FrameLayout divider(){FrameLayout holder=new FrameLayout(getContext());View line=new View(getContext());line.setBackground(WorkbenchUi.shape(getContext(),WorkbenchUi.LINE,1));holder.addView(line,new FrameLayout.LayoutParams(dp(1),dp(20),Gravity.CENTER));holder.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);return holder;}
-    private Drawable tileBackground(boolean selected,boolean onScreen){
-        Drawable ripple=selected
-                ?WorkbenchUi.touchBorder(getContext(),WorkbenchUi.TILE,WorkbenchUi.RIM,16)
-                :onScreen
-                ?WorkbenchUi.touchBorder(getContext(),0x12ffffff,0x28ffffff,16)
-                :WorkbenchUi.touch(getContext(),0,16);
-        return new InsetDrawable(ripple,0,dp(2),0,dp(2));
+    private Drawable tileBackground(){
+        return new InsetDrawable(WorkbenchUi.touch(getContext(),0,16),0,dp(2),0,dp(2));
     }
     private int dp(float n){return WorkbenchUi.dp(getContext(),n);}
 
@@ -387,8 +382,11 @@ final class StageDock extends LinearLayout {
             if(!value.isFolder()&&(previous==null||previous.icon!=value.icon))bindIcon(icon,value.icon);
             if(value.isFolder())bindPreview(value,previous);
             icon.setAlpha(value.available?1f:.36f);
-            if(item==null||item.selected!=value.selected||(item.slot>0)!=(value.slot>0)){
-                setSelected(value.selected);setBackground(tileBackground(value.selected,value.slot>0));setPadding(0,0,0,0);
+            if(item==null){
+                setBackground(tileBackground());setPadding(0,0,0,0);
+            }
+            if(item==null||item.selected!=value.selected){
+                setSelected(value.selected);
             }
             item=value;
             if(previous==null||previous.expanded()!=value.expanded()||previous.isFolder()!=value.isFolder())layoutContents(value);
@@ -398,7 +396,7 @@ final class StageDock extends LinearLayout {
                     section+(value.id<0?"打开 ":"切换 ")+value.name+(value.available?"":" · 暂不可用");
             if(!description.contentEquals(getContentDescription()==null?"":getContentDescription()))setContentDescription(description);
             if(previous==null||!Objects.equals(previous.name,value.name)||previous.section!=value.section)setTooltipText(value.isFolder()?value.name:section+value.name);
-            indicator.invalidate();
+            if(previous==null||previous.running!=value.running||previous.selected!=value.selected||(previous.slot>0)!=(value.slot>0))indicator.invalidate();
         }
 
         private void layoutContents(Item value){

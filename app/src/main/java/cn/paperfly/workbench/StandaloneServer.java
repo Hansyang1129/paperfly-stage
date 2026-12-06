@@ -55,6 +55,7 @@ public final class StandaloneServer {
                               int uid, String request, long rootDeadline) {
         int deliveredPid = -1;
         StandaloneWatchPolicy policy = new StandaloneWatchPolicy();
+        java.lang.reflect.Method getPidsMethod = null;
         while (true) {
             if (request != null && SystemClock.elapsedRealtime() >= rootDeadline) System.exit(0);
             long delayMs;
@@ -66,9 +67,16 @@ public final class StandaloneServer {
                     System.out.println("APK updated; activation is required for the new version.");
                     System.exit(0);
                 }
-                int[] pids = (int[]) android.os.Process.class.getMethod("getPidsForCommands", String[].class)
-                        .invoke(null, (Object) new String[]{APP});
-                int pid = resolveOwnerPid(pids, ownerUid);
+                int pid;
+                if (deliveredPid >= 0 && isOwnerProcessAlive(deliveredPid, ownerUid)) {
+                    pid = deliveredPid;
+                } else {
+                    if (getPidsMethod == null) {
+                        getPidsMethod = android.os.Process.class.getMethod("getPidsForCommands", String[].class);
+                    }
+                    int[] pids = (int[]) getPidsMethod.invoke(null, (Object) new String[]{APP});
+                    pid = resolveOwnerPid(pids, ownerUid);
+                }
                 if (pid < 0) {
                     if (deliveredPid >= 0) service.cleanupLocal();
                     deliveredPid = -1;
@@ -104,6 +112,23 @@ public final class StandaloneServer {
             if (request != null) delayMs = Math.min(delayMs, Math.max(1, rootDeadline - SystemClock.elapsedRealtime()));
             try { Thread.sleep(delayMs); }
             catch (InterruptedException stopped) { return; }
+        }
+    }
+
+    private static boolean isOwnerProcessAlive(int pid, int ownerUid) {
+        try {
+            if (android.system.Os.stat("/proc/" + pid).st_uid != ownerUid) return false;
+            try (java.io.FileInputStream in = new java.io.FileInputStream("/proc/" + pid + "/cmdline")) {
+                byte[] buf = new byte[APP.length() + 1];
+                int read = in.read(buf);
+                if (read < APP.length()) return false;
+                for (int i = 0; i < APP.length(); i++) {
+                    if (buf[i] != APP.charAt(i)) return false;
+                }
+                return read == APP.length() || buf[APP.length()] == 0;
+            }
+        } catch (android.system.ErrnoException | java.io.IOException ignored) {
+            return false;
         }
     }
 

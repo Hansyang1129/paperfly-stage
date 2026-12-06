@@ -89,10 +89,18 @@ public class RailActivityPolicyTest {
         assertNull(policy.sync(cards(card("main",true,true,10),card("side",false,true,gate.pauseReady(8),20)),true));
     }
 
-    @Test public void defaultKeepsRailLiveWithoutServiceRequests(){
+    @Test public void defaultPausesSettledSideCardsAndKeepActiveRestoresLive(){
         RailActivityPolicy policy=new RailActivityPolicy();
+        assertFalse(policy.keepActive());
+        List<RailActivityPolicy.Card> state=cards(card("main",true,true,10),card("side",false,true,20));
+        RailActivityPolicy.Request pause=policy.sync(state,true);
+        assertNotNull(pause);assertFalse(pause.active());
+        policy.setKeepActive(true);
         assertTrue(policy.keepActive());
-        assertNull(policy.sync(cards(card("main",true,true,10),card("side",false,true,20)),true));
+        RailActivityPolicy.Request resume=policy.sync(state,true);
+        assertNotNull(resume);assertTrue(resume.active());
+        complete(policy,resume);
+        assertNull(policy.sync(state,true));
     }
 
     @Test public void settledSideCardPausesAsOneWholeCardDisplayArray(){

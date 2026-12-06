@@ -33,6 +33,7 @@ final class StageControls extends FrameLayout {
     private final ImageButton backButton, modeButton;
     private final int chromeDescendantFocusability = getDescendantFocusability();
     private boolean chromeInteractive = true;
+    private boolean singleButtonMode;
 
     StageControls(Context c, Runnable back, Runnable openMenu) {
         this(c, back, openMenu, null);
@@ -42,7 +43,7 @@ final class StageControls extends FrameLayout {
         super(c);
         strip = new LinearLayout(c);
         strip.setGravity(Gravity.CENTER_VERTICAL);
-        strip.setBackground(insetChrome(WorkbenchUi.glass(c, PILL_RADIUS_DP), STRIP_INSET_X_DP, STRIP_INSET_Y_DP));
+        strip.setBackground(insetChrome(WorkbenchUi.glassBorderless(c, PILL_RADIUS_DP), STRIP_INSET_X_DP, STRIP_INSET_Y_DP));
         // Insets shape the 36dp visual pill while preserving the 48dp touch height.
         strip.setPadding(dp(STRIP_PAD_X_DP), 0, dp(STRIP_PAD_X_DP), 0);
         strip.setElevation(dp(4));
@@ -111,11 +112,17 @@ final class StageControls extends FrameLayout {
         int actionWidth = Math.min(dp(ACTION_WIDTH_DP), inner / count);
         int singleWidth = Math.min(dp(44), inner);
 
+        boolean single = count == 1;
+        if (singleButtonMode != single) {
+            singleButtonMode = single;
+            menuButton.setBackground(insetChrome(WorkbenchUi.touch(getContext(), single ? 0 : 0x1cffffff, BUTTON_RADIUS_DP),
+                    BUTTON_INSET_X_DP, BUTTON_INSET_Y_DP));
+        }
         backButton.setVisibility(showBack ? VISIBLE : GONE);
         modeButton.setVisibility(showMode ? VISIBLE : GONE);
         setActionWidth(backButton, actionWidth);
         setActionWidth(modeButton, actionWidth);
-        setActionWidth(menuButton, count == 1 ? singleWidth : actionWidth);
+        setActionWidth(menuButton, single ? singleWidth : actionWidth);
     }
 
     private LinearLayout.LayoutParams actionSize() {

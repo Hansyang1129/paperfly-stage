@@ -28,6 +28,12 @@ final class LiveTaskHandoff implements TaskHandoff.Backend {
         if (!backend.transactions.canReorder()) throw new NoSuchMethodException("WindowContainerTransaction.reorder");
         TaskHandoff.returnBehind(ownedDisplays,backend);
     }
+    static void returnTasksBehind(List<TaskHandoff.Task> verifiedTasks)throws Exception{
+        if(verifiedTasks==null||verifiedTasks.isEmpty())return;
+        LiveTaskHandoff backend=new LiveTaskHandoff();
+        if (!backend.transactions.canReorder()) throw new NoSuchMethodException("WindowContainerTransaction.reorder");
+        TaskHandoff.returnVerifiedTasksBehind(verifiedTasks,backend);
+    }
     @Override public List<TaskHandoff.Task> snapshot()throws Exception{
         List<TaskHandoff.Task> result=new ArrayList<>();
         for (LiveTaskCompat.Root root : tasks.roots(true)) {
@@ -52,10 +58,10 @@ final class LiveTaskHandoff implements TaskHandoff.Backend {
         return null;
     }
     @Override public void restoreBehind(List<TaskHandoff.Task> tasks)throws Exception{
-        try{apply(tasks,false,true);}
+        try{restoreBatch(tasks);}
         catch(Exception batchFailure){
             // A disappearing task/vendor transaction failure must not leave its peers hidden.
-            for(TaskHandoff.Task task:tasks)try{apply(Collections.singletonList(task),false,true);}
+            for(TaskHandoff.Task task:tasks)try{restoreBatch(Collections.singletonList(task));}
             catch(Exception retryFailure){
                 try{apply(Collections.singletonList(task),false,false);}
                 catch(Exception visibilityFailure){batchFailure.addSuppressed(visibilityFailure);}
@@ -63,6 +69,12 @@ final class LiveTaskHandoff implements TaskHandoff.Backend {
             }
             throw batchFailure;
         }
+    }
+    private void restoreBatch(List<TaskHandoff.Task> tasks)throws Exception{
+        // Order behind the host while still hidden first, then restore visibility so
+        // wallpaper-backed hosts never flash the returning task on display 0.
+        apply(tasks,true,true);
+        apply(tasks,false,true);
     }
     private void apply(List<TaskHandoff.Task> tasks,boolean hidden,boolean behind)throws Exception{
         Object transaction=transactions.create();

@@ -24,6 +24,8 @@ final class PortraitLayoutHint extends LinearLayout {
     private final Button primary;
     private final Button secondary;
     private Mode activeMode;
+    private StageLayout.Bounds shownOuter;
+    private StageLayout.Bounds shownContent;
     private Runnable acceptAction;
     private Runnable followAction;
 
@@ -68,6 +70,13 @@ final class PortraitLayoutHint extends LinearLayout {
             return;
         }
 
+        if (getVisibility() == VISIBLE && activeMode == mode
+                && sameBounds(shownOuter, outer) && sameBounds(shownContent, content)) {
+            acceptAction = accept;
+            followAction = follow;
+            return;
+        }
+
         float leftSpace = content.left - outer.left;
         float rightSpace = outer.right - content.right;
         boolean placeLeft = leftSpace >= rightSpace;
@@ -102,15 +111,26 @@ final class PortraitLayoutHint extends LinearLayout {
             position.topMargin = top;
             setLayoutParams(position);
         }
+        shownOuter = outer;
+        shownContent = content;
         acceptAction = accept;
         followAction = follow;
         setVisibility(VISIBLE);
     }
 
     void hide() {
-        setVisibility(GONE);
+        shownOuter = null;
+        shownContent = null;
+        if (getVisibility() != GONE) setVisibility(GONE);
         acceptAction = null;
         followAction = null;
+    }
+
+    private static boolean sameBounds(StageLayout.Bounds a, StageLayout.Bounds b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        return Math.abs(a.left - b.left) < 0.5f && Math.abs(a.top - b.top) < 0.5f
+                && Math.abs(a.right - b.right) < 0.5f && Math.abs(a.bottom - b.bottom) < 0.5f;
     }
 
     private void setLabels(Mode mode) {

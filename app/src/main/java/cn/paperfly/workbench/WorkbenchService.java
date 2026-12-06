@@ -161,9 +161,11 @@ public class WorkbenchService extends IWorkbenchService.Stub {
             }
         }, event::recycle));
     }
-    @Override public synchronized Bundle liveInputStatus(IBinder token) throws RemoteException {
+    @Override public Bundle liveInputStatus(IBinder token) throws RemoteException {
         checkCaller();
-        attachSession(token);
+        if (token == null || token != session) {
+            synchronized (this) { attachSession(token); }
+        }
         long identity=Binder.clearCallingIdentity();
         try{return liveEngine.inputStatus();}finally{Binder.restoreCallingIdentity(identity);}
     }
@@ -259,7 +261,7 @@ public class WorkbenchService extends IWorkbenchService.Stub {
         checkCaller();if(token==null||!token.equals(session))throw new SecurityException("工作台会话已结束");
         long identity=Binder.clearCallingIdentity();try{return liveEngine.reconfigureOne(displayId,width,height,density,fullscreen,ignoreSizeRestrictions);}finally{Binder.restoreCallingIdentity(identity);}
     }
-    @Override public synchronized Bundle liveActivityLayout(int displayId, IBinder token) {
+    @Override public Bundle liveActivityLayout(int displayId, IBinder token) {
         checkCaller();
         if (token == null || !token.equals(session)) return new Bundle();
         long identity = Binder.clearCallingIdentity();

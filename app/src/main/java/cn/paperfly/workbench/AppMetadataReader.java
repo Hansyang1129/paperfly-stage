@@ -31,9 +31,13 @@ final class AppMetadataReader {
     }
 
     AppCapabilitySignals read(String component, int userId) {
+        return read(component, userId, null);
+    }
+
+    AppCapabilitySignals read(String component, int userId, ActivityInfo resolvedInfo) {
         if (component == null || component.isEmpty()) return AppCapabilitySignals.unknown("", "");
         String key = userId + ":" + component;
-        return cache.computeIfAbsent(key, ignored -> query(component));
+        return cache.computeIfAbsent(key, ignored -> query(component, resolvedInfo));
     }
 
     void invalidate(String packageName) {
@@ -44,11 +48,11 @@ final class AppMetadataReader {
         cache.entrySet().removeIf(entry -> packageName.equals(entry.getValue().packageName()));
     }
 
-    private AppCapabilitySignals query(String flatComponent) {
+    private AppCapabilitySignals query(String flatComponent, ActivityInfo resolvedInfo) {
         ComponentName saved = ComponentName.unflattenFromString(flatComponent);
         if (saved == null) return AppCapabilitySignals.unknown("", flatComponent);
         String packageName = saved.getPackageName();
-        ActivityInfo info = AppLaunchEntries.find(packages, saved);
+        ActivityInfo info = resolvedInfo != null ? resolvedInfo : AppLaunchEntries.find(packages, saved);
         if (info == null || info.applicationInfo == null) {
             return AppCapabilitySignals.unknown(packageName, flatComponent);
         }

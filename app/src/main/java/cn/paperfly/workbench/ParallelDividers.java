@@ -75,10 +75,12 @@ final class ParallelDividers extends FrameLayout {
     }
 
     void update(ParallelLayout layout, float columnFraction, float rowFraction, float trailingRowFraction) {
+        if (layout == null && this.layout == null && getVisibility() == GONE && active == null) return;
         update(layout, new float[]{columnFraction, rowFraction, trailingRowFraction, 2f / 3f, 2f / 3f});
     }
 
     void update(ParallelLayout layout, float[] fractions) {
+        if (layout == null && this.layout == null && getVisibility() == GONE && active == null) return;
         this.layout = layout;
         columns.position(fractions[Axis.COLUMNS.ordinal()]);
         rows.position(fractions[Axis.ROWS.ordinal()]);
@@ -90,14 +92,22 @@ final class ParallelDividers extends FrameLayout {
     }
 
     void showDropTarget(StageLayout.Bounds bounds, String label) {
+        if (sameBounds(dropTarget, bounds) && java.util.Objects.equals(dropLabel, label)) return;
         dropTarget = bounds;
         dropLabel = label;
         invalidate();
     }
 
     void showAddTarget(StageLayout.Bounds bounds) {
+        if (sameBounds(addTarget, bounds)) return;
         addTarget = bounds;
         invalidate();
+    }
+
+    private static boolean sameBounds(StageLayout.Bounds a, StageLayout.Bounds b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
     }
 
     @Override protected void onDraw(Canvas canvas) {

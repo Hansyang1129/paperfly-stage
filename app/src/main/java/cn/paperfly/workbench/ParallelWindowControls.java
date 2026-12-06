@@ -150,6 +150,7 @@ final class ParallelWindowControls extends FrameLayout {
     }
 
     void update(ParallelLayout layout, List<String> cardIds, List<String> names, boolean show, int focused) {
+        if (layout == null && this.layout == null && getVisibility() == GONE && !picking && !dragging) return;
         this.layout = layout;
         this.cardIds = cardIds;
         this.names = names;

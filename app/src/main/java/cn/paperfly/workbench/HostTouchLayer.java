@@ -28,18 +28,23 @@ final class HostTouchLayer implements AutoCloseable {
     private final Target target;
     private final int[] layerOrigin = new int[2];
     private final int[] decorOrigin = new int[2];
+    private float cachedOffsetX, cachedOffsetY;
+    private boolean originValid;
     private final Runnable attach = this::attach;
     private WindowManager.LayoutParams params;
     private boolean closed, attached, interactive = true, dispatching;
     private float refreshRate;
     private List<Rect> exclusionRects = Collections.emptyList();
+    private List<Rect> appliedExclusionRects = Collections.emptyList();
 
     HostTouchLayer(Activity activity, Target target) {
         this.decor = activity.getWindow().getDecorView();
         this.manager = activity.getWindowManager();
         this.target = target;
         this.surface = new ProxyView(activity);
+        this.surface.setWillNotDraw(true);
         this.surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        this.surface.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> originValid = false);
         this.decor.post(attach);
     }
 
@@ -70,10 +75,18 @@ final class HostTouchLayer implements AutoCloseable {
     }
 
     void setSystemGestureExclusionRects(List<Rect> rects) {
-        exclusionRects = rects == null || rects.isEmpty() ? Collections.emptyList() : rects;
-        if (attached && !closed) {
-            surface.setSystemGestureExclusionRects(interactive ? exclusionRects : Collections.emptyList());
-        }
+        List<Rect> normalized = rects == null || rects.isEmpty() ? Collections.emptyList() : rects;
+        if (exclusionRects.equals(normalized)) return;
+        exclusionRects = normalized;
+        applyExclusionRects();
+    }
+
+    private void applyExclusionRects() {
+        if (!attached || closed) return;
+        List<Rect> desired = interactive ? exclusionRects : Collections.emptyList();
+        if (appliedExclusionRects.equals(desired)) return;
+        appliedExclusionRects = desired;
+        surface.setSystemGestureExclusionRects(desired);
     }
 
     private void attach() {
@@ -93,10 +106,9 @@ final class HostTouchLayer implements AutoCloseable {
         try {
             manager.addView(surface, params);
             attached = true;
+            originValid = false;
             surface.setVisibility(interactive ? View.VISIBLE : View.GONE);
-            if (!exclusionRects.isEmpty() && interactive) {
-                surface.setSystemGestureExclusionRects(exclusionRects);
-            }
+            applyExclusionRects();
         } catch (RuntimeException ignored) {
             params = null;
             attached = false;
@@ -118,7 +130,7 @@ final class HostTouchLayer implements AutoCloseable {
         params.flags = buildFlags(interactive);
         if (refreshRate > 0f) params.preferredRefreshRate = refreshRate;
         surface.setVisibility(interactive ? View.VISIBLE : View.GONE);
-        surface.setSystemGestureExclusionRects(interactive ? exclusionRects : Collections.emptyList());
+        applyExclusionRects();
         try {
             manager.updateViewLayout(surface, params);
         } catch (RuntimeException ignored) {}
@@ -126,10 +138,16 @@ final class HostTouchLayer implements AutoCloseable {
 
     private boolean forward(MotionEvent event, boolean generic) {
         if (closed || !interactive) return false;
-        surface.getLocationOnScreen(layerOrigin);
-        decor.getLocationOnScreen(decorOrigin);
-        float dx = layerOrigin[0] - decorOrigin[0];
-        float dy = layerOrigin[1] - decorOrigin[1];
+        int action = event.getActionMasked();
+        if (!originValid || action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_HOVER_ENTER) {
+            surface.getLocationOnScreen(layerOrigin);
+            decor.getLocationOnScreen(decorOrigin);
+            cachedOffsetX = layerOrigin[0] - decorOrigin[0];
+            cachedOffsetY = layerOrigin[1] - decorOrigin[1];
+            originValid = true;
+        }
+        float dx = cachedOffsetX;
+        float dy = cachedOffsetY;
         if (dx != 0f || dy != 0f) event.offsetLocation(dx, dy);
         boolean previous = dispatching;
         dispatching = true;

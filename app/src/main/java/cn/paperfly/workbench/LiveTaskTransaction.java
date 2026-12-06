@@ -9,7 +9,7 @@ import java.lang.reflect.Method;
 final class LiveTaskTransaction {
     private final Class<?> transactionType;
     private final Object organizer;
-    private final Method hidden, focusable, reorder, apply;
+    private final Method hidden, focusable, reorder, windowingMode, apply;
 
     LiveTaskTransaction() throws ReflectiveOperationException {
         Class<?> tokenType = Class.forName("android.window.WindowContainerToken");
@@ -17,14 +17,15 @@ final class LiveTaskTransaction {
         Class<?> organizerType = Class.forName("android.window.WindowOrganizer");
         organizer = organizerType.getConstructor().newInstance();
         hidden = transactionType.getMethod("setHidden", tokenType, boolean.class);
-        focusable = optionalMethod("setFocusable", tokenType);
-        reorder = optionalMethod("reorder", tokenType);
+        focusable = optionalMethod("setFocusable", tokenType, boolean.class);
+        reorder = optionalMethod("reorder", tokenType, boolean.class);
+        windowingMode = optionalMethod("setWindowingMode", tokenType, int.class);
         apply = organizerType.getMethod("applyTransaction", transactionType);
     }
 
-    private Method optionalMethod(String name, Class<?> tokenType) {
+    private Method optionalMethod(String name, Class<?>... parameterTypes) {
         try {
-            return transactionType.getMethod(name, tokenType, boolean.class);
+            return transactionType.getMethod(name, parameterTypes);
         } catch (NoSuchMethodException unavailable) {
             return null;
         }
@@ -39,6 +40,10 @@ final class LiveTaskTransaction {
 
     void setFocusableIfSupported(Object transaction, Object token, boolean value) throws ReflectiveOperationException {
         if (focusable != null) focusable.invoke(transaction, token, value);
+    }
+
+    void setWindowingModeIfSupported(Object transaction, Object token, int mode) throws ReflectiveOperationException {
+        if (windowingMode != null) windowingMode.invoke(transaction, token, mode);
     }
 
     void putBehind(Object transaction, Object token) throws ReflectiveOperationException {

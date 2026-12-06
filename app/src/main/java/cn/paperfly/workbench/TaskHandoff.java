@@ -3,6 +3,7 @@ package cn.paperfly.workbench;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /** Session-only task handoff ordering. No configuration, Android or UI dependencies. */
 final class TaskHandoff {
@@ -23,6 +24,24 @@ final class TaskHandoff {
             Integer owner=ownedDisplays.get(task.display);
             if(task.display>0&&owner!=null&&owner==task.user&&task.id>=0&&task.token!=null)selected.add(task);
         }
+        transferBehind(selected,backend);
+    }
+    static void returnVerifiedTasksBehind(List<Task> verifiedTasks,Backend backend)throws Exception{
+        if(verifiedTasks==null||verifiedTasks.isEmpty())return;
+        List<Task> selected=new ArrayList<>();
+        for(Task live:backend.snapshot()){
+            if(live.display<=0||live.id<0||live.token==null)continue;
+            for(Task expected:verifiedTasks){
+                if(expected!=null&&live.id==expected.id&&live.display==expected.display
+                        &&live.user==expected.user&&Objects.equals(live.token,expected.token)){
+                    selected.add(live);
+                    break;
+                }
+            }
+        }
+        transferBehind(selected,backend);
+    }
+    private static void transferBehind(List<Task> selected,Backend backend)throws Exception{
         if(selected.isEmpty())return;
         Exception failure=null;
         try{

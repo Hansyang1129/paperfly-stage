@@ -89,4 +89,37 @@ public class TaskTerminationPolicyTest {
         assertTrue(protectedKnown.taskIdsToRemove.isEmpty());
         assertFalse(protectedKnown.forceStop);
     }
+
+    @Test
+    public void skipsFallbackHandoffForDrainedOrDyingTargetTask() {
+        TaskTerminationPolicy.OwnedTask target =
+                new TaskTerminationPolicy.OwnedTask(42, 10, 0, "com.example.app", "com.example.app");
+        TaskTerminationPolicy.Plan plan = TaskTerminationPolicy.plan(
+                10, "com.example.app", 0, 42, Collections.singletonList(target),
+                Collections.emptyList(), Collections.emptyList());
+
+        assertTrue(TaskTerminationPolicy.hasPlannedTasksRemaining(10, plan, Collections.singletonList(target)));
+        assertFalse(TaskTerminationPolicy.hasPlannedTasksRemaining(10, plan, Collections.emptyList()));
+
+        assertFalse(TaskTerminationPolicy.needsFallbackHandoff(10, plan, 1, true, Collections.emptyList()));
+        assertFalse(TaskTerminationPolicy.needsFallbackHandoff(10, plan, 1, true, Collections.singletonList(target)));
+        assertFalse(TaskTerminationPolicy.needsFallbackHandoff(10, plan, 0, true, Collections.singletonList(target)));
+        assertFalse(TaskTerminationPolicy.needsFallbackHandoff(10, plan, 1, false, Collections.singletonList(target)));
+    }
+
+    @Test
+    public void fallsBackToHandoffWhenTerminationFailedOrUnrelatedTaskRemains() {
+        TaskTerminationPolicy.OwnedTask target =
+                new TaskTerminationPolicy.OwnedTask(42, 10, 0, "com.example.app", "com.example.app");
+        TaskTerminationPolicy.OwnedTask unrelated =
+                new TaskTerminationPolicy.OwnedTask(43, 10, 0, "com.other.app", "com.other.app");
+        TaskTerminationPolicy.Plan plan = TaskTerminationPolicy.plan(
+                10, "com.example.app", 0, 42, Arrays.asList(target, unrelated),
+                Collections.emptyList(), Collections.emptyList());
+
+        assertTrue(TaskTerminationPolicy.needsFallbackHandoff(10, plan, 0, false, Collections.singletonList(target)));
+        assertTrue(TaskTerminationPolicy.needsFallbackHandoff(10, plan, 1, true, Collections.singletonList(unrelated)));
+        assertTrue(TaskTerminationPolicy.needsFallbackHandoff(10, plan, 1, true, null));
+        assertFalse(TaskTerminationPolicy.needsFallbackHandoff(10, plan, 1, true, Collections.emptyList()));
+    }
 }

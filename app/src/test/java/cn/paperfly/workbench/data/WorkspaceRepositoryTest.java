@@ -397,6 +397,42 @@ public class WorkspaceRepositoryTest {
         assertEquals(WorkspaceCodec.SCHEMA_VERSION, new JSONObject(disk.document).getInt("schemaVersion"));
     }
 
+    @Test public void schemaSixteenMigratesRailKeepActiveToOffWhilePreservingOtherPreferencesAndAllowsReEnabling() throws Exception {
+        Disk disk = new Disk();
+        WorkspaceLibrary initial = codec.migrateLegacy("[\"a/.Main\",\"b/.Main\"]")
+                .withAutoImportRecentApps(true)
+                .withMenuPreferences(new MenuPreferences(true, true, true, false));
+        JSONObject v16 = new JSONObject(codec.encode(initial));
+        cn.paperfly.workbench.LegacyWorkspaceFixture.downgrade(v16, 16);
+        assertEquals(16, v16.getInt("schemaVersion"));
+        assertTrue(v16.getJSONObject("menuPreferences").getBoolean("railKeepActive"));
+        disk.document = v16.toString();
+        String untouched = disk.document;
+
+        WorkspaceRepository repo = new WorkspaceRepository(disk);
+        disk.fail = true;
+        assertThrows(IOException.class, repo::load);
+        assertEquals(untouched, disk.document);
+
+        disk.fail = false;
+        WorkspaceLibrary migrated = repo.load();
+        assertFalse(migrated.menuPreferences.railKeepActive);
+        assertTrue(migrated.menuPreferences.workspaceFullscreen);
+        assertTrue(migrated.menuPreferences.parallelMode);
+        assertFalse(migrated.menuPreferences.touchGesturesEnabled);
+        assertTrue(migrated.autoImportRecentApps);
+        assertEquals(initial.current.cards.get(0).id, migrated.current.cards.get(0).id);
+        assertEquals(WorkspaceCodec.SCHEMA_VERSION, new JSONObject(disk.document).getInt("schemaVersion"));
+
+        // After migrating to schema 17, explicitly re-enabling railKeepActive must persist.
+        repo.setMenuPreferences(migrated.menuPreferences.withRailKeepActive(true));
+        WorkspaceLibrary reopened = new WorkspaceRepository(disk).load();
+        assertTrue(reopened.menuPreferences.railKeepActive);
+        assertTrue(reopened.menuPreferences.workspaceFullscreen);
+        assertTrue(reopened.menuPreferences.parallelMode);
+        assertFalse(reopened.menuPreferences.touchGesturesEnabled);
+    }
+
     @Test public void schemaThirteenMigratesMenuPreferencesToDefaultsWithoutLosingData() throws Exception {
         Disk disk = new Disk();
         WorkspaceLibrary initial = codec.migrateLegacy(disk.legacy)
@@ -417,7 +453,7 @@ public class WorkspaceRepositoryTest {
         disk.fail = false;
         WorkspaceLibrary migrated = repo.load();
         assertEquals(MenuPreferences.DEFAULT, migrated.menuPreferences);
-        assertTrue(migrated.menuPreferences.railKeepActive);
+        assertFalse(migrated.menuPreferences.railKeepActive);
         assertFalse(migrated.menuPreferences.workspaceFullscreen);
         assertFalse(migrated.menuPreferences.parallelMode);
         assertTrue(migrated.menuPreferences.touchGesturesEnabled);
@@ -511,14 +547,14 @@ public class WorkspaceRepositoryTest {
         WorkspaceDefinition current = repo.load().current;
         WorkspaceDefinition saved = repo.saveAs(current, "办公组合");
 
-        MenuPreferences custom = new MenuPreferences(false, true, true, false);
+        MenuPreferences custom = new MenuPreferences(true, true, true, false);
         WorkspaceLibrary updated = repo.setMenuPreferences(custom);
         assertSame(current, updated.current);
         assertSame(saved, updated.saved.get(0));
         assertEquals(custom, updated.menuPreferences);
 
         int writes = disk.writes;
-        assertSame(updated, repo.setMenuPreferences(new MenuPreferences(false, true, true, false)));
+        assertSame(updated, repo.setMenuPreferences(new MenuPreferences(true, true, true, false)));
         assertEquals(writes, disk.writes);
 
         WorkspaceDraft draft = new WorkspaceDraft(current);
@@ -533,7 +569,7 @@ public class WorkspaceRepositoryTest {
 
         WorkspaceLibrary reopened = new WorkspaceRepository(disk).load();
         assertEquals(custom, reopened.menuPreferences);
-        assertFalse(reopened.menuPreferences.railKeepActive);
+        assertTrue(reopened.menuPreferences.railKeepActive);
         assertTrue(reopened.menuPreferences.workspaceFullscreen);
         assertTrue(reopened.menuPreferences.parallelMode);
         assertFalse(reopened.menuPreferences.touchGesturesEnabled);
