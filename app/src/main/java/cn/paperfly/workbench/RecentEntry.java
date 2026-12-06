@@ -3,7 +3,10 @@ package cn.paperfly.workbench;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -20,11 +23,25 @@ final class RecentEntry implements AutoCloseable {
                 IWorkbenchService service=BridgeState.service();
                 if(service==null)throw new IllegalStateException("请先激活工作台");
                 Bundle result=service.recentApplications();
-                if(!result.getBoolean("success"))throw new IllegalStateException(result.getString("detail","无法读取最近应用"));
+                if(result==null||!result.getBoolean("success"))throw new IllegalStateException(result==null?"无法读取最近应用":result.getString("detail","无法读取最近应用"));
                 List<String> components=result.getStringArrayList("components");
                 if(components==null||components.isEmpty())throw new IllegalStateException("没有可接续的后台应用，可继续上次工作台或手动添加");
                 main.post(()->{if(request==generation)loaded.accept(components);});
             }catch(Exception error){main.post(()->{if(request==generation)failed.accept(error.getMessage()==null?"无法读取最近应用":error.getMessage());});}
+        });
+    }
+    void loadRunningBackground(Consumer<Set<String>> loaded, Runnable fallback){
+        int request=++generation;
+        reader.execute(()->{
+            try{
+                IWorkbenchService service=BridgeState.service();
+                if(service==null)throw new IllegalStateException("服务未连接");
+                Bundle result=service.runningBackgroundApps();
+                if(result==null||!result.getBoolean("success"))throw new IllegalStateException("无法读取运行中的后台应用");
+                List<String> keys=result.getStringArrayList("keys");
+                Set<String> set=keys==null?Collections.emptySet():new HashSet<>(keys);
+                main.post(()->{if(request==generation)loaded.accept(set);});
+            }catch(Exception|LinkageError error){main.post(()->{if(request==generation)fallback.run();});}
         });
     }
     void cancel(){generation++;}

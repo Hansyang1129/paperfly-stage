@@ -13,4 +13,11 @@ public final class ActivationPresentationTest {
         assertEquals(ActivationPresentation.PrimaryAction.CONNECT,
                 ActivationPresentation.primaryAction(false));
     }
+
+    @Test public void firstPairingOnlyWhenNeverPairedAndNotConnected(){
+        assertTrue(ActivationPresentation.firstPairing(false,false));
+        assertFalse(ActivationPresentation.firstPairing(true,false));
+        assertFalse(ActivationPresentation.firstPairing(false,true));
+        assertFalse(ActivationPresentation.firstPairing(true,true));
+    }
 }

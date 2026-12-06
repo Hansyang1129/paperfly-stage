@@ -30,7 +30,6 @@ import rikka.shizuku.Shizuku;
 
 /** Process-scoped Shizuku activation. All connection transitions run on the main thread. */
 public final class ShizukuActivation {
-    static final String MANAGER_PACKAGE = "moe.shizuku.privileged.api";
 
     public enum State {
         NOT_INSTALLED, NOT_RUNNING, UNSUPPORTED, NEEDS_PERMISSION, PERMISSION_DENIED,
@@ -118,14 +117,12 @@ public final class ShizukuActivation {
     }
 
     private State availability() {
-        try {
-            context.getPackageManager().getPackageInfo(MANAGER_PACKAGE, 0);
-        } catch (PackageManager.NameNotFoundException absent) {
-            return State.NOT_INSTALLED;
-        }
+        boolean alive = binderAlive();
+        // Compatible managers (for example Stellar) deliver the same binder through our provider.
+        if (!ShizukuAccess.visible(!installedManagers(context).isEmpty(), alive)) return State.NOT_INSTALLED;
         if (!primaryUser()) return State.UNSUPPORTED;
         try {
-            if (!Shizuku.pingBinder()) return State.NOT_RUNNING;
+            if (!alive) return State.NOT_RUNNING;
             if (!ShizukuAccess.supported(Shizuku.getVersion(), Shizuku.getUid(),
                     Build.VERSION.SDK_INT, true)) return State.UNSUPPORTED;
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) return State.READY;
@@ -136,6 +133,29 @@ public final class ShizukuActivation {
         } catch (RuntimeException disconnected) {
             return State.NOT_RUNNING;
         }
+    }
+
+    private static boolean binderAlive() {
+        try {
+            return Shizuku.pingBinder();
+        } catch (RuntimeException disconnected) {
+            return false;
+        }
+    }
+
+    /** All installed known Shizuku-compatible managers, official Shizuku first. */
+    public static java.util.List<String> installedManagers(Context context) {
+        PackageManager packages = context.getPackageManager();
+        java.util.List<String> installed = new ArrayList<>();
+        for (String name : ShizukuAccess.MANAGER_PACKAGES) {
+            try {
+                packages.getPackageInfo(name, 0);
+                installed.add(name);
+            } catch (PackageManager.NameNotFoundException absent) {
+                // Try the next compatible manager.
+            }
+        }
+        return installed;
     }
 
     private static boolean primaryUser() {

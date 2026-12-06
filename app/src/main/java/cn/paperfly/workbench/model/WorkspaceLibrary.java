@@ -19,6 +19,7 @@ public final class WorkspaceLibrary {
     public final Map<String, AppDisplayProfile> displayProfiles;
     public final boolean autoImportRecentApps;
     public final MenuPreferences menuPreferences;
+    public final ReloadAppPolicy reloadAppPolicy;
 
     public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved) {
         this(current, saved, Collections.emptyMap());
@@ -32,22 +33,32 @@ public final class WorkspaceLibrary {
     public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved,
                             Map<String, PortraitChoice> portraitChoices, boolean autoImportRecentApps) {
         this(current, saved, portraitChoices, autoImportRecentApps, MenuPreferences.DEFAULT,
-                profilesFromChoices(portraitChoices));
+                profilesFromChoices(portraitChoices), ReloadAppPolicy.DEFAULT);
     }
 
     public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved,
                             Map<String, PortraitChoice> portraitChoices, boolean autoImportRecentApps,
                             MenuPreferences menuPreferences) {
         this(current, saved, portraitChoices, autoImportRecentApps, menuPreferences,
-                profilesFromChoices(portraitChoices));
+                profilesFromChoices(portraitChoices), ReloadAppPolicy.DEFAULT);
     }
 
     public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved,
                             Map<String, PortraitChoice> portraitChoices, boolean autoImportRecentApps,
                             MenuPreferences menuPreferences,
                             Map<String, AppDisplayProfile> displayProfiles) {
+        this(current, saved, portraitChoices, autoImportRecentApps, menuPreferences,
+                displayProfiles, ReloadAppPolicy.DEFAULT);
+    }
+
+    public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved,
+                            Map<String, PortraitChoice> portraitChoices, boolean autoImportRecentApps,
+                            MenuPreferences menuPreferences,
+                            Map<String, AppDisplayProfile> displayProfiles,
+                            ReloadAppPolicy reloadAppPolicy) {
         if (!WorkspaceDefinition.CURRENT_ID.equals(current.id)) throw new IllegalArgumentException("Invalid draft ID");
         if (menuPreferences == null) throw new IllegalArgumentException("Invalid menu preferences");
+        if (reloadAppPolicy == null) throw new IllegalArgumentException("Invalid reload policy");
         HashSet<String> ids = new HashSet<>();
         ids.add(current.id);
         for (WorkspaceDefinition definition : saved)
@@ -79,6 +90,7 @@ public final class WorkspaceLibrary {
         this.displayProfiles = Collections.unmodifiableMap(profiles);
         this.autoImportRecentApps = autoImportRecentApps;
         this.menuPreferences = menuPreferences;
+        this.reloadAppPolicy = reloadAppPolicy;
     }
 
     private static Map<String, AppDisplayProfile> profilesFromChoices(Map<String, PortraitChoice> choices) {
@@ -103,22 +115,29 @@ public final class WorkspaceLibrary {
     public WorkspaceLibrary withAutoImportRecentApps(boolean enabled) {
         return autoImportRecentApps == enabled
                 ? this
-                : new WorkspaceLibrary(current, saved, portraitChoices, enabled, menuPreferences, displayProfiles);
+                : new WorkspaceLibrary(current, saved, portraitChoices, enabled, menuPreferences, displayProfiles, reloadAppPolicy);
+    }
+
+    public WorkspaceLibrary withReloadAppPolicy(ReloadAppPolicy policy) {
+        if (policy == null) throw new IllegalArgumentException("Invalid reload policy");
+        return reloadAppPolicy == policy
+                ? this
+                : new WorkspaceLibrary(current, saved, portraitChoices, autoImportRecentApps, menuPreferences, displayProfiles, policy);
     }
 
     public WorkspaceLibrary withMenuPreferences(MenuPreferences preferences) {
         if (preferences == null) throw new IllegalArgumentException("Invalid menu preferences");
         return menuPreferences.equals(preferences)
                 ? this
-                : new WorkspaceLibrary(current, saved, portraitChoices, autoImportRecentApps, preferences, displayProfiles);
+                : new WorkspaceLibrary(current, saved, portraitChoices, autoImportRecentApps, preferences, displayProfiles, reloadAppPolicy);
     }
 
     public WorkspaceLibrary withCurrent(WorkspaceDefinition draft) {
-        return new WorkspaceLibrary(draft, saved, portraitChoices, autoImportRecentApps, menuPreferences, displayProfiles);
+        return new WorkspaceLibrary(draft, saved, portraitChoices, autoImportRecentApps, menuPreferences, displayProfiles, reloadAppPolicy);
     }
 
     public WorkspaceLibrary withSaved(List<WorkspaceDefinition> recipes) {
-        return new WorkspaceLibrary(current, recipes, portraitChoices, autoImportRecentApps, menuPreferences, displayProfiles);
+        return new WorkspaceLibrary(current, recipes, portraitChoices, autoImportRecentApps, menuPreferences, displayProfiles, reloadAppPolicy);
     }
 
     /** Choices are shared across the draft and saved recipes. Null restores the undecided state. */
@@ -143,7 +162,7 @@ public final class WorkspaceLibrary {
         PortraitChoice mapped = normalized.toPortraitChoice();
         if (mapped == null) choices.remove(packageName);
         else choices.put(packageName, mapped);
-        return new WorkspaceLibrary(current, saved, choices, autoImportRecentApps, menuPreferences, profiles);
+        return new WorkspaceLibrary(current, saved, choices, autoImportRecentApps, menuPreferences, profiles, reloadAppPolicy);
     }
 
     private static void validatePackageName(String packageName) {

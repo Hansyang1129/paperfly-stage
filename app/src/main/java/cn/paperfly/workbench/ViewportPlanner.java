@@ -173,9 +173,12 @@ final class ViewportPlanner {
         int scaledNativeDpi = clampDpi(Math.round(displayDensity * pixelScale));
         int dpi = base.density;
 
-        // Rule 1: Tablet sw600dp breakpoint rescue when Dock/margins shrink a tablet pane into 500–599dp.
+        // Rule 1: Tablet sw600dp breakpoint rescue when Dock/margins shrink a landscape/square
+        // tablet pane into 500–599dp. Tall portrait panes keep native density so portrait apps
+        // (e.g. Douyin danmaku) do not experience Activity/Application density mismatch or
+        // spurious tablet-mode switching in narrow portrait slots.
         int deviceSmallestDp = Math.min(deviceWidth, deviceHeight) * 160 / Math.max(100, displayDensity);
-        if (deviceSmallestDp >= TABLET_BREAKPOINT_DP && !signals.isGame()) {
+        if (deviceSmallestDp >= TABLET_BREAKPOINT_DP && !signals.isGame() && base.width >= base.height) {
             int minPaneEdge = Math.min(base.width, base.height);
             int rawSmallestDp = minPaneEdge * 160 / Math.max(100, scaledNativeDpi);
             if (rawSmallestDp >= TABLET_RESCUE_FLOOR_DP && rawSmallestDp < TABLET_BREAKPOINT_DP) {
@@ -214,6 +217,38 @@ final class ViewportPlanner {
         if (outerPane == null || contentBounds == null) return false;
         float sideGap = Math.max(contentBounds.left - outerPane.left, outerPane.right - contentBounds.right);
         return sideGap >= 170f;
+    }
+
+    /**
+     * Keeps an already-running virtual display's densityDpi stable across rotations, fullscreen
+     * toggles, and layout reflows so Android does not dispatch {@code CONFIG_DENSITY} and destroy/
+     * recreate activities that only handle orientation/screenSize/screenLayout changes.
+     *
+     * <p>Density is allowed to change when:
+     * <ul>
+     *   <li>the user explicitly updated the app's display profile (content scale/mode); or</li>
+     *   <li>keeping the previous density would crush a narrowed or shortened pane below the
+     *       readability width floor ({@code 360dp}) or vertical logical height floor
+     *       ({@code 520dp} portrait / {@code 380dp} landscape / {@code 560dp} portrait-compat),
+     *       preserving normal phone landscape and stacked-split presentation.</li>
+     * </ul>
+     */
+    static CanvasSize stabilizeDensity(CanvasSize planned, int previousDensity, boolean allowDensityChange) {
+        if (planned == null || allowDensityChange || previousDensity < 100) return planned;
+        int clampedPrevious = clampDpi(previousDensity);
+        if (planned.density == clampedPrevious) return planned;
+        if (clampedPrevious > planned.density) {
+            int minHeightDp = planned.portraitCompatibility
+                    ? PORTRAIT_WINDOW_SAFE_HEIGHT_DP
+                    : (planned.height >= planned.width ? FULL_PORTRAIT_MIN_HEIGHT_DP : FULL_LANDSCAPE_MIN_HEIGHT_DP);
+            if (planned.width * 160 / clampedPrevious < 360
+                    || planned.height * 160 / clampedPrevious < minHeightDp) {
+                return planned;
+            }
+        }
+        return planned.portraitCompatibility
+                ? CanvasSize.nativeDisplay(planned.width, planned.height, clampedPrevious).asPortraitCompatibility()
+                : CanvasSize.nativeDisplay(planned.width, planned.height, clampedPrevious);
     }
 
     private static int clampDpi(int dpi) {

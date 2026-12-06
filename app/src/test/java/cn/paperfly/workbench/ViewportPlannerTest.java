@@ -215,4 +215,82 @@ public class ViewportPlannerTest {
         assertEquals(420, plan.canvas().density);
         assertFalse(plan.canvas().portraitCompatibility);
     }
+
+    @Test public void portraitTabletPaneKeepsNativeDensityWithoutSw600Rescue() {
+        // Mini-tablet in portrait (e.g. OPPO Pad Mini / Y700 8.8", 1880x3008 @ 440dpi):
+        // main pane after side rail is 1495x2744 (raw width ~543dp). Tall portrait panes
+        // must keep native 440dpi instead of lowering to non-standard ~398dpi so portrait
+        // apps (e.g. Douyin danmaku) avoid Activity/Application density mismatch.
+        ViewportPlanner.Plan miniPortrait = ViewportPlanner.plan(
+                1495, 2744, 1495, 2744, 1880, 3008, 440, true, false,
+                "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        assertEquals(ViewportPlanner.Shape.FULL_PANE, miniPortrait.shape());
+        assertEquals(440, miniPortrait.canvas().density);
+    }
+
+    @Test public void stabilizeDensityKeepsTabletRotationStableWhilePreservingPhoneLandscapeAndStackedSplitHeight() {
+        // End-to-end mini-tablet sequence (1880x3008 @ 440dpi):
+        // 1) Portrait open -> rotate to landscape -> rotate back to portrait: stays native 440dpi throughout.
+        ViewportPlanner.Plan openPortrait = ViewportPlanner.plan(
+                1495, 2744, 1495, 2744, 1880, 3008, 440, true, false,
+                "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        assertEquals(440, openPortrait.canvas().density);
+        ViewportPlanner.Plan rotatedToLandscape = ViewportPlanner.plan(
+                2540, 1616, 2540, 1616, 3008, 1880, 440, true, false,
+                "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        CanvasSize stableLand = ViewportPlanner.stabilizeDensity(
+                rotatedToLandscape.canvas(), openPortrait.canvas().density, false);
+        assertEquals(440, stableLand.density);
+        ViewportPlanner.Plan rotatedBackPortrait = ViewportPlanner.plan(
+                1495, 2744, 1495, 2744, 1880, 3008, 440, true, false,
+                "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        CanvasSize stablePortBack = ViewportPlanner.stabilizeDensity(
+                rotatedBackPortrait.canvas(), stableLand.density, false);
+        assertEquals(440, stablePortBack.density);
+
+        // 2) Landscape open (rescued to 430dpi for sw600dp) -> rotate to portrait -> rotate back:
+        // stays 430dpi within the session to avoid CONFIG_DENSITY activity recreation.
+        ViewportPlanner.Plan openLandscape = ViewportPlanner.plan(
+                2540, 1616, 2540, 1616, 3008, 1880, 440, true, false,
+                "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        assertEquals(430, openLandscape.canvas().density);
+        CanvasSize landToPort = ViewportPlanner.stabilizeDensity(
+                openPortrait.canvas(), openLandscape.canvas().density, false);
+        assertEquals(430, landToPort.density);
+
+        // 3) Phone portrait (520dpi) -> phone landscape (2070x876): keeping 520dpi would crush
+        // logical height to 269dp (< 380dp floor), so density MUST drop to preserve normal layout.
+        ViewportPlanner.Plan phonePortrait = ViewportPlanner.plan(
+                1228, 2206, 1228, 2206, 1280, 2772, 520, true, false,
+                "Xiaomi", "dali", 37, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        assertEquals(520, phonePortrait.canvas().density);
+        ViewportPlanner.Plan phoneLandscape = ViewportPlanner.plan(
+                2070, 876, 2070, 876, 2772, 1280, 520, true, false,
+                "Xiaomi", "dali", 37, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        CanvasSize phoneLandStabilized = ViewportPlanner.stabilizeDensity(
+                phoneLandscape.canvas(), phonePortrait.canvas().density, false);
+        assertEquals(phoneLandscape.canvas().density, phoneLandStabilized.density);
+        assertTrue(phoneLandStabilized.density < 520);
+
+        // 4) Stacked split on landscape tablet (2540x780, old 440dpi -> 283dp < 380dp floor):
+        // must allow density drop so stacked split is not cramped.
+        ViewportPlanner.Plan stackedSplit = ViewportPlanner.plan(
+                2540, 780, 2540, 1616, 3008, 1880, 440, true, false,
+                "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        CanvasSize stackedStabilized = ViewportPlanner.stabilizeDensity(stackedSplit.canvas(), 440, false);
+        assertEquals(stackedSplit.canvas().density, stackedStabilized.density);
+        assertTrue(stackedStabilized.density < 440);
+
+        // 5) Narrow side-by-side split pane (700px wide, old 440dpi -> 254dp < 360dp): allow drop.
+        CanvasSize narrowSplit = CanvasSize.nativeDisplay(700, 1600, 311);
+        assertEquals(311, ViewportPlanner.stabilizeDensity(narrowSplit, 440, false).density);
+
+        // 6) Expansion after closing neighbor (311dpi -> 440dpi): keep 311dpi to avoid relaunch.
+        CanvasSize expanded = CanvasSize.nativeDisplay(1494, 1600, 440);
+        assertEquals(311, ViewportPlanner.stabilizeDensity(expanded, 311, false).density);
+
+        // 7) Explicit user content-scale/profile change: allow density to update immediately.
+        CanvasSize explicit = ViewportPlanner.stabilizeDensity(CanvasSize.nativeDisplay(1494, 2744, 506), 440, true);
+        assertEquals(506, explicit.density);
+    }
 }

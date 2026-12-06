@@ -52,6 +52,89 @@ final class LiveTaskCompat {
         return result;
     }
 
+    /**
+     * Enumerate alive leaf/root tasks across Android 11 (multi-task StackInfo) and Android 12+
+     * (RootTaskInfo). Throws if Android 11 leaf task arrays are incomplete so callers fall back
+     * conservatively instead of treating alive tasks as killed.
+     */
+    List<RunningTask> runningTasks() throws ReflectiveOperationException {
+        List<?> infos = (List<?>) methods.getAll().invoke(manager);
+        List<RunningTask> result = new ArrayList<>(infos.size());
+        for (Object info : infos) {
+            Class<?> type = info.getClass();
+            TaskFields fields = TASK_FIELDS.get(type);
+            if (fields == null) {
+                fields = new TaskFields(type, legacy);
+                TASK_FIELDS.putIfAbsent(type, fields);
+            }
+            int activityType = activityTypeOf(fields.configuration.get(info));
+            if (legacy) {
+                int[] children = (int[]) fields.children.get(info);
+                if (children == null || children.length == 0) continue;
+                if (activityType != 1) continue;
+                String[] names = (String[]) fields.taskNames.get(info);
+                int[] users = (int[]) fields.taskUserIds.get(info);
+                if (names == null || users == null || names.length != children.length || users.length != children.length) {
+                    throw new IllegalStateException("Android 11 stack task metadata is incomplete");
+                }
+                for (int i = 0; i < names.length; i++) {
+                    String pkg = packageNameFromComponent(names[i]);
+                    if (pkg == null || users[i] < 0) {
+                        throw new IllegalStateException("Android 11 stack contains unresolvable leaf task");
+                    }
+                    result.add(new RunningTask(users[i], pkg, activityType));
+                }
+            } else {
+                ComponentName base = (ComponentName) fields.baseActivity.get(info);
+                ComponentName top = (ComponentName) fields.topActivity.get(info);
+                if (base == null || top == null) continue;
+                int userId = fields.userId.getInt(info);
+                if (userId < 0) continue;
+                String pkg = base.getPackageName();
+                if (pkg != null && !pkg.isEmpty()) {
+                    result.add(new RunningTask(userId, pkg, activityType));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static int activityTypeOf(Object configuration) throws ReflectiveOperationException {
+        Class<?> type = configuration.getClass();
+        ConfigFields fields = CONFIG_FIELDS.get(type);
+        if (fields == null) {
+            fields = new ConfigFields(type);
+            CONFIG_FIELDS.putIfAbsent(type, fields);
+        }
+        Object window = fields.windowConfiguration.get(configuration);
+        Method method = fields.activityType;
+        if (method == null) fields.activityType = method = window.getClass().getMethod("getActivityType");
+        return (int) method.invoke(window);
+    }
+
+    static String packageNameFromComponent(String flattened) {
+        if (flattened == null) return null;
+        String trimmed = flattened.trim();
+        int slash = trimmed.indexOf('/');
+        if (slash <= 0 || slash >= trimmed.length() - 1 || trimmed.indexOf('/', slash + 1) >= 0) {
+            return null;
+        }
+        String pkg = trimmed.substring(0, slash);
+        return pkg.chars().anyMatch(Character::isWhitespace) ? null : pkg;
+    }
+
+    static final class RunningTask {
+        final int userId;
+        final String packageName;
+        final int activityType;
+
+        RunningTask(int userId, String packageName, int activityType) {
+            this.userId = userId;
+            this.packageName = packageName;
+            this.activityType = activityType;
+        }
+    }
+
     List<Root> rootsOnDisplay(int displayId) throws ReflectiveOperationException {
         if (legacy) {
             List<Root> result = new ArrayList<>();

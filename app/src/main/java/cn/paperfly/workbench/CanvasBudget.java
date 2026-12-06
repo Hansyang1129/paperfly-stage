@@ -18,6 +18,12 @@ final class CanvasBudget {
         used+=reservation.pixels;reservations.put(windowId,reservation);
         return nativePixelsAllowed;
     }
+    void updatePixels(int windowId,long pixels){
+        Reservation existing=reservations.get(windowId);
+        if(existing==null||pixels<=0||existing.pixels==pixels)return;
+        used+=pixels-existing.pixels;
+        reservations.put(windowId,new Reservation(existing.nativePixels,pixels));
+    }
     void release(int windowId){
         Reservation removed=reservations.remove(windowId);
         if(removed!=null)used-=removed.pixels;

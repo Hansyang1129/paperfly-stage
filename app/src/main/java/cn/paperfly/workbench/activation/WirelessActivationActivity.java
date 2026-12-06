@@ -49,6 +49,10 @@ public final class WirelessActivationActivity extends Activity implements Wirele
     private static final String SHIZUKU_REQUESTED="shizuku_requested";
     private static final int PAPER=0xfff4f5f7,INK=0xff14161a,MUTED=0xff606670,STEEL=0xff22252b,ICE=0xffeaecf0;
     private View step1Bar,step2Bar,step3Bar;
+    private LinearLayout actions,connectCard,guide;
+    private TextView connectDetail;
+    private Boolean appliedFirstPairing;
+    private static final int FIELD=0xffeef1f5,GUIDE_NORMAL=0xffeceef2,GUIDE_FIRST=0xffe4e9f2;
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);returnAfterActivation=(state!=null&&state.getBoolean(RETURN_AFTER_ACTIVATION))||getIntent().getBooleanExtra(RETURN_AFTER_ACTIVATION,false);
@@ -60,11 +64,11 @@ public final class WirelessActivationActivity extends Activity implements Wirele
         LinearLayout outer=column();outer.setGravity(Gravity.CENTER_HORIZONTAL);scroll.addView(outer);
         int width=getWindowManager().getCurrentWindowMetrics().getBounds().width();boolean wide=width>=dp(760);
         LinearLayout box=column();box.setPadding(dp(24),dp(16),dp(24),dp(28));outer.addView(box,new LinearLayout.LayoutParams(Math.min(width,dp(980)),-2));setContentView(scroll);
-        LinearLayout navigation=row();Button back=button("‹  首页",false);back.setOnClickListener(v->home());navigation.addView(back,new LinearLayout.LayoutParams(-2,dp(48)));
+        LinearLayout navigation=row();Button back=button("‹  首页",false,Color.WHITE);back.setOnClickListener(v->home());navigation.addView(back,new LinearLayout.LayoutParams(-2,dp(48)));
         TextView local=text("安全连接 · 仅限本机",13,MUTED,false);local.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);navigation.addView(local,new LinearLayout.LayoutParams(0,dp(48),1));box.addView(navigation);
 
         LinearLayout content=new LinearLayout(this);content.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);content.setGravity(Gravity.TOP);add(box,content,20);
-        LinearLayout intro=column(),actions=column();
+        LinearLayout intro=column();actions=column();
         if(wide){content.addView(intro,new LinearLayout.LayoutParams(0,-2,.9f));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(0,-2,1.1f);ap.leftMargin=dp(32);content.addView(actions,ap);}
         else{content.addView(intro,new LinearLayout.LayoutParams(-1,-2));content.addView(actions,new LinearLayout.LayoutParams(-1,-2));}
 
@@ -79,15 +83,12 @@ public final class WirelessActivationActivity extends Activity implements Wirele
         status=text("",14,MUTED,false);status.setPadding(dp(22),dp(8),0,0);stateCard.addView(status);add(intro,stateCard,24);
         TextView privacy=text("配对信息仅保存在本机，不会上传。连接完成后即可进入工作台。",13,MUTED,false);add(intro,privacy,18);
 
-        LinearLayout connectCard=card(Color.WHITE);connectCard.setPadding(dp(22),dp(22),dp(22),dp(22));
-        connectCard.addView(text("无线调试",21,INK,true));add(connectCard,text("之前连接过这台平板，直接继续即可。",14,MUTED,false),8);
+        connectCard=card(Color.WHITE);connectCard.setPadding(dp(22),dp(22),dp(22),dp(22));
+        connectCard.addView(text("无线调试",21,INK,true));connectDetail=text("",14,MUTED,false);add(connectCard,connectDetail,8);
         automaticConnect=button("连接并继续",true);automaticConnect.setOnClickListener(v->{if(ActivationPresentation.primaryAction(activation.snapshot().ready)==ActivationPresentation.PrimaryAction.ENTER_WORKBENCH)enterWorkbench();else service(WirelessActivationService.CONNECT,null,0);});add(connectCard,automaticConnect,18);
-        prepare=button("首次连接 / 重新配对",false);prepare.setOnClickListener(v->requestPreparation());add(connectCard,prepare,10);add(actions,connectCard,0);
+        prepare=button("重新配对",false);prepare.setOnClickListener(v->requestPreparation());add(connectCard,prepare,10);add(actions,connectCard,0);
 
-        add(actions,makeShizukuCard(),14);
-        if(RootActivation.supported())add(actions,rootCard(),14);
-
-        LinearLayout guide=card(0xffeceef2);guide.setPadding(dp(20),dp(18),dp(20),dp(18));guide.addView(text("3 步完成首次连接",17,INK,true));
+        guide=card(GUIDE_NORMAL);guide.setPadding(dp(20),dp(18),dp(20),dp(18));guide.addView(text("3 步完成首次连接",17,INK,true));
         LinearLayout steps=row();
         step1Bar=stepPill(STEEL);step2Bar=stepPill(0x2822252b);step3Bar=stepPill(0x2822252b);
         steps.addView(step1Bar,stepParams(false));steps.addView(step2Bar,stepParams(true));steps.addView(step3Bar,stepParams(true));
@@ -95,7 +96,10 @@ public final class WirelessActivationActivity extends Activity implements Wirele
         add(guide,text("1. 在开发者选项中开启“无线调试”\n2. 选择“使用配对码配对”，保持弹窗打开\n3. 下拉通知，在激活通知中输入 6 位配对码\n（若看不到通知，可与系统设置分屏并在下方“高级选项”手动输入）",14,INK,false),12);
         if(AdbPrerequisites.needsChargingGuide(android.os.Build.MANUFACTURER))add(guide,text("荣耀 / 华为还需开启“仅充电模式下允许 ADB 调试”，避免拔线后调试服务停止。",13,MUTED,false),12);
         if(AdbPrerequisites.needsXiaomiSecurityGuide(android.os.Build.MANUFACTURER))add(guide,text("小米 / Redmi / MIUI 还需在开发者选项同时开启“USB 调试”和“USB 调试（安全设置）”，否则应用可以显示，但无法触摸、滑动或返回。无线调试、USB 调试和非 Root 的 Shizuku 都需要此开关。",13,MUTED,false),12);
-        Button settings=button("打开无线调试设置",false);settings.setOnClickListener(v->openSettings());add(guide,settings,12);add(actions,guide,14);
+        Button settings=button("打开无线调试设置",false,Color.WHITE);settings.setOnClickListener(v->openSettings());add(guide,settings,12);
+        add(actions,makeShizukuCard(),14);
+        if(RootActivation.supported())add(actions,rootCard(),14);
+        add(actions,guide,14);
 
         advancedToggle=text("高级选项  ›",14,STEEL,true);advancedToggle.setGravity(Gravity.CENTER_VERTICAL);advancedToggle.setPadding(dp(4),dp(14),dp(4),dp(14));advancedToggle.setFocusable(true);advancedToggle.setBackground(touch(0,12));advancedToggle.setOnClickListener(v->showAdvanced(!advancedVisible));actions.addView(advancedToggle);
         advanced=column();advanced.setPadding(dp(16),dp(4),dp(16),dp(16));advanced.setBackground(round(Color.WHITE));
@@ -110,6 +114,7 @@ public final class WirelessActivationActivity extends Activity implements Wirele
             catch(IllegalArgumentException error){Toast.makeText(this,error.getMessage(),Toast.LENGTH_LONG).show();}});add(advanced,connect,10);
         Button copyDiagnostics=button("复制激活诊断信息",false);copyDiagnostics.setOnClickListener(v->copyDiagnostics());add(advanced,copyDiagnostics,8);
         Button licenses=button("开源组件许可",false);licenses.setOnClickListener(v->showLicenses());add(advanced,licenses,8);actions.addView(advanced);showAdvanced(advancedVisible);
+        applyPairingLayout(ActivationPresentation.firstPairing(activation.snapshot().paired,activation.snapshot().ready));
     }
     private LinearLayout makeShizukuCard() {
         shizukuCard=card(Color.WHITE);
@@ -126,7 +131,8 @@ public final class WirelessActivationActivity extends Activity implements Wirele
     }
     private void onShizukuAction(ShizukuActivation.State state) {
         switch(state) {
-            case NOT_RUNNING, PERMISSION_DENIED, UNSUPPORTED -> openShizuku();
+            case NOT_RUNNING -> openShizuku(false);
+            case PERMISSION_DENIED, UNSUPPORTED -> openShizuku(true);
             case CONNECTED, IN_USE -> {
                 IBinder current=ActivationHost.connectedHelper();
                 if(current==null)return;
@@ -154,13 +160,48 @@ public final class WirelessActivationActivity extends Activity implements Wirele
             default -> { }
         }
     }
-    private void openShizuku() {
-        Intent manager=getPackageManager().getLaunchIntentForPackage(ShizukuActivation.MANAGER_PACKAGE);
-        if(manager!=null) {
-            try { startActivity(manager);return; }
+    private void openShizuku(boolean liveBinder) {
+        PackageManager pm=getPackageManager();
+        java.util.List<String> packages=ShizukuActivation.installedManagers(this);
+        java.util.List<Intent> intents=new java.util.ArrayList<>();
+        java.util.List<CharSequence> labels=new java.util.ArrayList<>();
+        for(String pkg:packages) {
+            Intent launch=pm.getLaunchIntentForPackage(pkg);
+            if(launch==null)continue;
+            intents.add(launch);
+            try { labels.add(pm.getApplicationLabel(pm.getApplicationInfo(pkg,0))); }
+            catch(PackageManager.NameNotFoundException absent) { labels.add(pkg); }
+        }
+        if(ShizukuAccess.shouldChooseManager(intents.size(),liveBinder)) {
+            showShizukuManagerChooser(intents,labels,liveBinder);
+            return;
+        }
+        for(int i=0;i<intents.size();i++) {
+            try { startActivity(intents.get(i));return; }
             catch(ActivityNotFoundException | SecurityException unavailable) { }
         }
         Toast.makeText(this,R.string.activation_shizuku_open_unavailable,Toast.LENGTH_LONG).show();
+    }
+    private void showShizukuManagerChooser(java.util.List<Intent> intents,java.util.List<CharSequence> labels,boolean liveBinder) {
+        java.util.List<CharSequence> items=new java.util.ArrayList<>(labels);
+        if(liveBinder)items.add(getString(R.string.activation_shizuku_other_manager));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.activation_shizuku_choose_manager)
+                .setItems(items.toArray(new CharSequence[0]),(dialog,which)->{
+                    if(which>=intents.size()) {
+                        Toast.makeText(this,R.string.activation_shizuku_open_other_hint,Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    try { startActivity(intents.get(which)); }
+                    catch(ActivityNotFoundException | SecurityException unavailable) {
+                        intents.remove(which);
+                        labels.remove(which);
+                        if(!intents.isEmpty())showShizukuManagerChooser(intents,labels,liveBinder);
+                        else Toast.makeText(this,R.string.activation_shizuku_open_unavailable,Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel,null)
+                .show();
     }
     private void renderShizuku(ShizukuActivation.State state,boolean ready,boolean busy) {
         shizukuCard.setVisibility(state==ShizukuActivation.State.NOT_INSTALLED?View.GONE:View.VISIBLE);
@@ -290,8 +331,11 @@ public final class WirelessActivationActivity extends Activity implements Wirele
         boolean nativeBusy=state.busy||root.busy;
         boolean busy=nativeBusy||shizukuBusy;
         boolean ready=state.ready&&!busy;
-        statusHeadline.setText(ready?"连接已就绪":shizukuBusy?"正在处理连接":nativeBusy?"正在连接":"还需要一次连接");
+        boolean firstPairing=ActivationPresentation.firstPairing(state.paired,state.ready);
+        applyPairingLayout(firstPairing);
+        statusHeadline.setText(ready?"连接已就绪":shizukuBusy?"正在处理连接":nativeBusy?"正在连接":firstPairing?"首次使用，先完成一次配对":"还需要一次连接");
         if(shizukuBusy||shizukuConnected)status.setText(R.string.activation_shizuku_method);
+        else if(firstPairing&&!busy&&!rootRequested&&state.message.startsWith("尚未激活"))status.setText("点击“开始首次配对”，按步骤在系统设置中操作即可。");
         else status.setText(root.busy||rootRequested&&!root.message.isEmpty()?root.message:state.message);
         status.setTextColor(ready?0xff168a56:MUTED);((GradientDrawable)statusDot.getBackground()).setColor(ready?0xff168a56:busy?0xffd99438:0xff8b96a6);
         if(step1Bar!=null){
@@ -299,7 +343,10 @@ public final class WirelessActivationActivity extends Activity implements Wirele
             ((GradientDrawable)step2Bar.getBackground()).setColor(ready?0xff168a56:nativeBusy?STEEL:0x2822252b);
             ((GradientDrawable)step3Bar.getBackground()).setColor(ready?0xff168a56:0x2822252b);
         }
-        automaticConnect.setText(ready?"进入工作台":busy?"正在连接…":state.message.contains("未接受")||state.message.contains("失败")?"重试连接":"连接并继续");
+        automaticConnect.setText(ready?"进入工作台":busy?"正在连接…":firstPairing?"已配对过？直接连接":state.message.contains("未接受")||state.message.contains("失败")?"重试连接":"连接并继续");
+        prepare.setText(firstPairing?"开始首次配对":"重新配对");
+        connectDetail.setText(firstPairing?"只需配对一次，配对信息会保留，之后可直接连接。按下方 3 步操作，约 1 分钟完成。":"之前连接过这台平板，直接继续即可。");
+        style(prepare,firstPairing,FIELD);style(automaticConnect,!firstPairing,FIELD);
         for(Button button:new Button[]{prepare,pair,connect,automaticConnect}){button.setEnabled(!busy);button.setAlpha(busy?.45f:1);}
         if(rootConnect!=null){rootConnect.setVisibility(state.ready?View.GONE:View.VISIBLE);rootConnect.setEnabled(!busy);}
         cancel.setVisibility(nativeBusy?View.VISIBLE:View.GONE);
@@ -328,7 +375,28 @@ public final class WirelessActivationActivity extends Activity implements Wirele
     private LinearLayout row(){LinearLayout v=new LinearLayout(this);v.setGravity(Gravity.CENTER_VERTICAL);return v;}
     private LinearLayout card(int color){LinearLayout v=column();v.setBackground(round(color));return v;}
     private TextView text(String value,int sp,int color,boolean medium){TextView v=new TextView(this);v.setText(value);v.setTextSize(sp);v.setTextColor(color);v.setIncludeFontPadding(false);v.setLineSpacing(dp(4),1);if(medium)v.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return v;}
-    private Button button(String value,boolean primary){Button b=new Button(this);b.setText(value);b.setTextSize(15);b.setAllCaps(false);b.setIncludeFontPadding(false);b.setGravity(Gravity.CENTER);b.setTextColor(primary?Color.WHITE:STEEL);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setPadding(dp(16),dp(10),dp(16),dp(10));b.setMinHeight(dp(50));b.setMinimumHeight(dp(50));b.setMinWidth(0);b.setMinimumWidth(0);b.setStateListAnimator(null);b.setBackground(touch(primary?STEEL:Color.WHITE,15));return b;}
+    /** Secondary buttons sit on white cards, so they get a visible filled shape instead of reading as plain text. */
+    private Button button(String value,boolean primary){return button(value,primary,FIELD);}
+    private Button button(String value,boolean primary,int secondaryFill){Button b=new Button(this);b.setText(value);b.setTextSize(15);b.setAllCaps(false);b.setIncludeFontPadding(false);b.setGravity(Gravity.CENTER);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setPadding(dp(16),dp(10),dp(16),dp(10));b.setMinHeight(dp(50));b.setMinimumHeight(dp(50));b.setMinWidth(0);b.setMinimumWidth(0);b.setStateListAnimator(null);style(b,primary,secondaryFill);return b;}
+    /** Synchronizes button order and guide placement whenever first-pairing mode changes in-place. */
+    private void applyPairingLayout(boolean firstPairing){
+        if(Boolean.valueOf(firstPairing).equals(appliedFirstPairing))return;
+        appliedFirstPairing=firstPairing;
+        View focused=getCurrentFocus();
+        connectCard.removeView(prepare);connectCard.removeView(automaticConnect);
+        if(firstPairing){connectCard.addView(prepare,connectParams(18));connectCard.addView(automaticConnect,connectParams(10));}
+        else{connectCard.addView(automaticConnect,connectParams(18));connectCard.addView(prepare,connectParams(10));}
+        actions.removeView(guide);
+        guide.setBackground(round(firstPairing?GUIDE_FIRST:GUIDE_NORMAL));
+        int target=firstPairing?actions.indexOfChild(connectCard)+1:actions.indexOfChild(advancedToggle);
+        actions.addView(guide,Math.max(0,target),connectParams(14));
+        if(focused!=null&&focused.isAttachedToWindow()&&!focused.hasFocus())focused.requestFocus();
+    }
+    private void style(Button b,boolean primary,int secondaryFill){
+        String key=primary?"primary":"secondary:"+secondaryFill;if(key.equals(b.getTag()))return;b.setTag(key);
+        b.setTextColor(primary?Color.WHITE:STEEL);b.setBackground(touch(primary?STEEL:secondaryFill,15));
+    }
+    private LinearLayout.LayoutParams connectParams(int top){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(top);return lp;}
     private GradientDrawable round(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(18));return d;}
     private RippleDrawable touch(int color,int radius){GradientDrawable shape=round(color);shape.setCornerRadius(dp(radius));GradientDrawable mask=round(Color.WHITE);mask.setCornerRadius(dp(radius));return new RippleDrawable(ColorStateList.valueOf(0x18425c7c),shape,mask);}
     private EditText field(LinearLayout parent,String hint,boolean password){EditText v=new EditText(this);v.setHint(hint);v.setHintTextColor(MUTED);v.setSingleLine();v.setTextColor(INK);v.setTextSize(15);v.setPadding(dp(16),dp(12),dp(16),dp(12));v.setBackground(round(0xffeef1f5));v.setInputType(InputType.TYPE_CLASS_NUMBER|(password?InputType.TYPE_NUMBER_VARIATION_PASSWORD:0));add(parent,v,10);return v;}

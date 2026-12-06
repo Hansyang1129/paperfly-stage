@@ -1,11 +1,14 @@
 package cn.paperfly.workbench.data;
 
 import cn.paperfly.workbench.model.AppDisplayProfile;
+import cn.paperfly.workbench.model.DraftReloadFilter;
 import cn.paperfly.workbench.model.MenuPreferences;
+import cn.paperfly.workbench.model.ReloadAppPolicy;
 import cn.paperfly.workbench.model.WorkspaceDefinition;
 import cn.paperfly.workbench.model.WorkspaceLibrary;
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 
 /** Synchronous, serialized repository. The Android facade runs all calls on its storage executor. */
 public final class WorkspaceRepository {
@@ -51,6 +54,17 @@ public final class WorkspaceRepository {
     public synchronized WorkspaceLibrary setAutoImportRecentApps(boolean enabled) throws IOException {
         commit(load().withAutoImportRecentApps(enabled));
         return library;
+    }
+    public synchronized WorkspaceLibrary setReloadAppPolicy(ReloadAppPolicy policy) throws IOException {
+        if (policy == null) throw new IOException("启动加载策略无效");
+        commit(load().withReloadAppPolicy(policy));
+        return library;
+    }
+    public synchronized WorkspaceDefinition prepareReloadDraft(Set<String> runningKeys) throws IOException {
+        WorkspaceLibrary current = load();
+        WorkspaceDefinition filtered = DraftReloadFilter.apply(current.current, current.reloadAppPolicy, runningKeys);
+        if (filtered != current.current) saveCurrent(filtered);
+        return filtered;
     }
     public synchronized WorkspaceLibrary setMenuPreferences(MenuPreferences preferences) throws IOException {
         if (preferences == null) throw new IOException("菜单设置无效");

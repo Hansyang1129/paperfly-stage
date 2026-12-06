@@ -476,6 +476,40 @@ public class StageLayoutTest {
         assertEquals(108,StageLayout.sceneTopInset(2304,1440,2.25f,108,0));
     }
 
+    @Test public void hiddenRailExpandsPrimaryToFullWidthInNormalAndFullscreen(){
+        float density=2.625f;
+        int margin=Math.round(StageLayout.PRIMARY_HORIZONTAL_MARGIN_DP*density);
+        WorkspaceStyle base=WorkspaceStyle.DEFAULT;
+        for(int[] screen:new int[][]{{3392,2400},{2400,3392},{1080,2400},{2400,1080}})
+            for(boolean right:new boolean[]{false,true})
+                for(int mode:new int[]{WorkspaceStyle.CARDS_DEFAULT,WorkspaceStyle.CARDS_COMPACT,WorkspaceStyle.CARDS_ICONS})
+                    for(boolean full:new boolean[]{false,true}){
+                        WorkspaceStyle hidden=new WorkspaceStyle(base.backgroundStart,base.backgroundMiddle,base.backgroundEnd,
+                                base.portraitRailDp,base.landscapeRailDp,base.maxRailFraction,right,mode,1f,"",0,true,true,true);
+                        StageLayout layout=new StageLayout(screen[0],screen[1],density,full,5,hidden);
+                        assertTrue(layout.railHidden());
+                        assertFalse(layout.topRail());
+                        assertEquals(0f,layout.railWidth(),0f);
+                        assertEquals(0,StageLayout.fullPrimaryLeft(screen[0],screen[1],density,hidden));
+                        StageLayout.Bounds main=layout.target(0,0);
+                        assertEquals(full?0f:margin,main.left,.001f);
+                        assertEquals(full?screen[0]:screen[0]-margin,main.right,.001f);
+                        if(full){
+                            assertEquals(0f,main.top,.001f);
+                            assertEquals(screen[1],main.bottom,.001f);
+                        }
+                        StageLayout.Bounds side=layout.target(1,0);
+                        assertTrue(side.width()>0&&side.height()>0);
+                        assertTrue(right?side.left>=screen[0]-.01f:side.right<=.01f);
+                    }
+        StageLayout hiddenPhonePortrait=new StageLayout(1080,2400,2.625f,false,5,base.withRailHidden(true));
+        assertFalse(hiddenPhonePortrait.reservesDockCanvas(true,true));
+        assertTrue(hiddenPhonePortrait.reservesDockCanvas(true,false));
+        StageLayout hiddenTablet=new StageLayout(3392,2400,2.625f,false,5,base.withRailHidden(true));
+        assertTrue(hiddenTablet.reservesDockCanvas(true,true));
+        assertFalse(hiddenTablet.reservesDockCanvas(false,false));
+    }
+
     private WorkspaceStyle cardMode(int mode){
         WorkspaceStyle base=WorkspaceStyle.DEFAULT;
         return new WorkspaceStyle(base.backgroundStart,base.backgroundMiddle,base.backgroundEnd,112,190,.19f,false,mode,1f,"",0,true);

@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 final class StageMenuPresentation {
-    enum Command {LAYOUT,SPLIT_CARD,NEW_WINDOW,PARALLEL_PAIR_AXIS,FOCUS_WORKBENCH,REPLACE_TILE,BACK_APP,MULTITASK,WORKSPACE_FULLSCREEN,RAIL_ACTIVITY,APPEARANCE,DOCK_SETTINGS,APP_COMBINATIONS,SHORTCUTS}
+    enum Command {LAYOUT,SPLIT_CARD,NEW_WINDOW,PARALLEL_PAIR_AXIS,FOCUS_WORKBENCH,REPLACE_TILE,BACK_APP,MULTITASK,WORKSPACE_FULLSCREEN,RAIL_ACTIVITY,APPEARANCE,KEEP_SCREEN_ON,TOGGLE_RAIL,DOCK_SETTINGS,APP_COMBINATIONS,SHORTCUTS}
     static final class Row {
         final Command command;
         final String label;
@@ -31,6 +31,9 @@ final class StageMenuPresentation {
         this(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,!cardCommands,false);
     }
     StageMenuPresentation(boolean hasApp,boolean multiMember,boolean fullscreen,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis){
+        this(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,false,false);
+    }
+    StageMenuPresentation(boolean hasApp,boolean multiMember,boolean fullscreen,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis,boolean keepScreenOn,boolean railHidden){
         List<Row> top=new ArrayList<>();
         top.add(new Row(Command.MULTITASK,"多任务",true,parallelMode,true));
         top.add(new Row(Command.WORKSPACE_FULLSCREEN,parallelMode?"沉浸全屏":"工作台全屏",true,fullscreen,hasApp||fullscreen));
@@ -52,6 +55,8 @@ final class StageMenuPresentation {
         }
         currentApplicationRows=Collections.unmodifiableList(current);
         List<Row> workspace=new ArrayList<>();
+        if(!parallelMode)workspace.add(new Row(Command.TOGGLE_RAIL,railHidden?"显示侧栏":"隐藏侧栏",false,false));
+        workspace.add(new Row(Command.KEEP_SCREEN_ON,"屏幕常亮",true,keepScreenOn,true));
         workspace.add(new Row(Command.DOCK_SETTINGS,"Dock 设置",false,false));
         workspace.add(new Row(Command.APP_COMBINATIONS,"应用组合",false,false));
         workspace.add(new Row(Command.SHORTCUTS,"手势快捷键",false,false));

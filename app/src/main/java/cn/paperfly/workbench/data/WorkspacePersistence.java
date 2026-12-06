@@ -5,9 +5,12 @@ import android.os.Handler;
 import android.os.Looper;
 import cn.paperfly.workbench.model.AppDisplayProfile;
 import cn.paperfly.workbench.model.MenuPreferences;
+import cn.paperfly.workbench.model.ReloadAppPolicy;
 import cn.paperfly.workbench.model.WorkspaceDefinition;
 import cn.paperfly.workbench.model.WorkspaceLibrary;
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -86,6 +89,13 @@ public final class WorkspacePersistence {
     }
     public void setAutoImportRecentApps(boolean enabled, Consumer<WorkspaceLibrary> done, Consumer<String> failed) {
         submit(() -> repository.setAutoImportRecentApps(enabled), done, failed);
+    }
+    public void setReloadAppPolicy(ReloadAppPolicy policy, Consumer<WorkspaceLibrary> done, Consumer<String> failed) {
+        submit(() -> repository.setReloadAppPolicy(policy), done, failed);
+    }
+    public void prepareReloadDraft(Set<String> runningKeys, Consumer<WorkspaceDefinition> done, Consumer<String> failed) {
+        Set<String> copy = runningKeys == null ? null : new HashSet<>(runningKeys);
+        submit(() -> repository.prepareReloadDraft(copy), done, failed);
     }
     public void setMenuPreferences(MenuPreferences preferences, Consumer<WorkspaceLibrary> done, Consumer<String> failed) {
         submit(() -> repository.setMenuPreferences(preferences), done, failed);

@@ -26,6 +26,7 @@ final class WorkspaceStylePanel {
             WorkbenchUi.space(box,8);dialog.row(WorkbenchIcon.Kind.IMAGE,"选择背景图片",value.wallpaperBackground?"当前：桌面壁纸 · 虚化":value.backgroundUri.isEmpty()?"当前：颜色背景":"当前：自选图片",true,false,image);
         }
         WorkbenchUi.section(box,parallel?"侧栏（仅工作台生效）":"侧栏");
+        Switch hideRail=WorkbenchUi.toggle(c,box,"隐藏侧栏","隐藏侧边卡片栏以扩展主应用宽度，轻点顶部「···」打开菜单",value.railHidden);
         Switch topPhoneRail=WorkbenchUi.toggle(c,box,"手机竖屏使用顶部卡片栏","窄屏竖屏时将卡片栏置顶，主应用铺满宽度",value.topRailInPhonePortrait);
         Switch right=WorkbenchUi.toggle(c,box,"侧栏放在右侧",null,value.railRight);
         TextView cardLabel=WorkbenchUi.text(c,"卡片样式",14,WorkbenchUi.INK);cardLabel.setPadding(WorkbenchUi.dp(c,4),WorkbenchUi.dp(c,12),0,WorkbenchUi.dp(c,8));box.addView(cardLabel);
@@ -43,14 +44,14 @@ final class WorkspaceStylePanel {
         }
         dialog.action("取消",false,dialog::dismiss);dialog.action("应用",true,()->{
             int selected=backgrounds.selected,rail=width.getProgress()==initialWidthProgress?value.landscapeRailDp:width.getProgress()+70;int[] colors=selected<2?new int[]{value.backgroundStart,value.backgroundMiddle,value.backgroundEnd}:PALETTES[selected-2];
-            if(selected==0&&rail==value.landscapeRailDp&&right.isChecked()==value.railRight&&topPhoneRail.isChecked()==value.topRailInPhonePortrait&&cards.selected()==value.cardMode
+            if(selected==0&&rail==value.landscapeRailDp&&right.isChecked()==value.railRight&&topPhoneRail.isChecked()==value.topRailInPhonePortrait&&hideRail.isChecked()==value.railHidden&&cards.selected()==value.cardMode
                     &&scale.getProgress()+60==Math.round(value.primaryScale*100)&&aspect.selected()==initialAspect){
                 dialog.runAfterDismiss(()->apply.accept(value,parallel));
                 return;
             }
             WorkspaceStyle changed=new WorkspaceStyle(colors[0],colors[1],colors[2],rail==value.landscapeRailDp?value.portraitRailDp:Math.max(70,Math.round(rail*.59f)),rail,
                     rail==value.landscapeRailDp?value.maxRailFraction:Math.max(.35f,value.maxRailFraction),right.isChecked(),cards.selected(),(scale.getProgress()+60)/100f,
-                    selected==0?value.backgroundUri:"",aspects[aspect.selected()],selected==1||(selected==0&&value.wallpaperBackground),topPhoneRail.isChecked());
+                    selected==0?value.backgroundUri:"",aspects[aspect.selected()],selected==1||(selected==0&&value.wallpaperBackground),topPhoneRail.isChecked(),hideRail.isChecked());
             dialog.runAfterDismiss(()->apply.accept(changed,parallel));
         });show.accept(dialog);
     }

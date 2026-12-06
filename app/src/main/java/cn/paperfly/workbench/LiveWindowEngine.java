@@ -34,6 +34,7 @@ final class LiveWindowEngine {
     private final RecentTaskAccess recentTasks;
     private final LivePower power;
     private final LiveInputSync inputSync = new LiveInputSync();
+    private final LiveTaskOrientationWatcher orientationWatcher = new LiveTaskOrientationWatcher();
     private volatile Object cachedWindowManager;
     private final java.util.concurrent.ScheduledExecutorService recoveryScheduler =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
@@ -56,6 +57,7 @@ final class LiveWindowEngine {
         int width,height,density;
         int taskId = -1;
         Object taskToken;
+        final AppOrientationPolicy.TaskTracker orientationTracker = new AppOrientationPolicy.TaskTracker();
         volatile boolean surfaceAttached = true;
         volatile boolean restorePending;
         boolean reusedTask, frameRecoveryRequested, ignoreSizeRestrictions;
@@ -114,6 +116,7 @@ final class LiveWindowEngine {
             }
             if (!hostFound || (host >= 0 && host != hostTask)) throw new SecurityException("工作台任务已变化");
             host = hostTask;
+            orientationWatcher.ensureRegistered();
             Map<Integer, LiveTaskCompat.Root> priorTasks = new java.util.HashMap<>();
             if (additional) for (LiveTaskCompat.Root task : beforeLaunch) {
                 Window previous = windows.get(task.displayId);
@@ -524,7 +527,6 @@ final class LiveWindowEngine {
                     }
                 }
             }
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return new Bundle();
             LiveTaskCompat.Root visible = null;
             for (LiveTaskCompat.Root task : onDisplay) {
                 if (task.displayId != id || !task.visible) continue;
@@ -535,20 +537,45 @@ final class LiveWindowEngine {
             if (visible == null || visible.baseActivity == null || visible.topActivity == null)
                 return new Bundle();
             if (!packageName.equals(visible.baseActivity.getPackageName())) return new Bundle();
-            Bundle result = packageName.equals(visible.topActivity.getPackageName())
+            boolean sameTopPackage = packageName.equals(visible.topActivity.getPackageName());
+            Bundle result = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && sameTopPackage)
                     ? LiveActivityLayout.read(visible.taskInfo(), visible.topActivity,
                             width, height, density)
                     : new Bundle();
-            Object wm = cachedWindowManager;
-            if (wm == null) {
-                wm = windowManager();
-                if (wm != null) cachedWindowManager = wm;
+            reportRequestedOrientation(result, snapshotWindow, visible, sameTopPackage);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Object wm = cachedWindowManager;
+                if (wm == null) {
+                    wm = windowManager();
+                    if (wm != null) cachedWindowManager = wm;
+                }
+                LiveActivityLayout.reportImeVisibility(result, wm, imeDisplayId);
             }
-            LiveActivityLayout.reportImeVisibility(result, wm, imeDisplayId);
             return result;
         } catch (Exception | LinkageError unavailable) {
             return new Bundle();
         }
+    }
+
+    private void reportRequestedOrientation(Bundle result, Window snapshotWindow,
+                                            LiveTaskCompat.Root visible, boolean sameTopPackage) {
+        String topComponent = visible.topActivity.flattenToShortString();
+        int manifestOrientation = result.containsKey("manifestOrientation")
+                ? result.getInt("manifestOrientation", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+                : LiveActivityLayout.readManifestOrientation(visible.taskInfo());
+        LiveTaskOrientationWatcher.Record dynamic = orientationWatcher.latest(visible.id);
+        int effectiveOrientation;
+        synchronized (snapshotWindow.orientationTracker) {
+            effectiveOrientation = snapshotWindow.orientationTracker.observe(
+                    topComponent,
+                    sameTopPackage,
+                    manifestOrientation,
+                    dynamic != null,
+                    dynamic != null ? dynamic.orientation : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+                    dynamic != null ? dynamic.sequence : 0L,
+                    dynamic != null && dynamic.fromTaskLevel);
+        }
+        result.putInt("requestedOrientation", effectiveOrientation);
     }
 
     private static boolean hasForeignRoot(Window source, String sourcePackage,
@@ -1283,6 +1310,7 @@ final class LiveWindowEngine {
         if (window == null) return "窗口已移除";
         if(focusedDisplay==id)focusedDisplay=-1;
         if(power!=null)power.forget(id);
+        orientationWatcher.forget(window.taskId);
         if(keepHost){
             ComponentName component=ComponentName.unflattenFromString(window.component);
             String targetPackage=component==null?null:component.getPackageName();
@@ -1692,6 +1720,7 @@ final class LiveWindowEngine {
             host=-1;
             focusedDisplay = -1;
             stagePresented = true;
+            orientationWatcher.unregister();
             return "工作台已退出";
         } finally { android.os.Binder.restoreCallingIdentity(identity); }
     }

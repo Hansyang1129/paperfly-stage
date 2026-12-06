@@ -20,6 +20,13 @@ final class LiveActivityLayout {
 
     private LiveActivityLayout() {}
 
+    static int readManifestOrientation(Object task) {
+        Object activity = field(task, "topActivityInfo");
+        return activity instanceof ActivityInfo
+                ? ((ActivityInfo) activity).screenOrientation
+                : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+    }
+
     static Bundle read(Object task, ComponentName top, int width, int height, int density) {
         Bundle result = new Bundle();
         Object activity = field(task, "topActivityInfo");
@@ -30,6 +37,7 @@ final class LiveActivityLayout {
         boolean letterboxed = isLetterboxed(compat);
         result.putBoolean("success", true);
         result.putString("component", top.flattenToShortString());
+        result.putInt("manifestOrientation", info.screenOrientation);
         result.putBoolean("fixedPortrait", fixedPortrait(info.screenOrientation));
         result.putBoolean("letterboxed", letterboxed);
         result.putInt("canvasWidth", width);

@@ -66,10 +66,33 @@ public final class StageMenuPresentationTest {
 
     @Test public void workspaceRowsContainOnlyRemainingCommandsWithoutDuplicates() {
         StageMenuPresentation presentation=new StageMenuPresentation(true,false,false,true);
-        assertEquals(Arrays.asList(StageMenuPresentation.Command.DOCK_SETTINGS,
+        assertEquals(Arrays.asList(StageMenuPresentation.Command.TOGGLE_RAIL,StageMenuPresentation.Command.KEEP_SCREEN_ON,
+                StageMenuPresentation.Command.DOCK_SETTINGS,
                 StageMenuPresentation.Command.APP_COMBINATIONS,StageMenuPresentation.Command.SHORTCUTS),
                 commands(presentation.workspaceRows()));
-        for(StageMenuPresentation.Row row:presentation.workspaceRows())assertFalse(row.toggle);
+        assertEquals("隐藏侧栏",row(presentation,StageMenuPresentation.Command.TOGGLE_RAIL).label);
+        for(StageMenuPresentation.Row row:presentation.workspaceRows()) {
+            assertEquals(row.command==StageMenuPresentation.Command.KEEP_SCREEN_ON,row.toggle);
+        }
+
+        StageMenuPresentation hidden=new StageMenuPresentation(true,false,false,true,true,true,false,false,false,true);
+        assertEquals("显示侧栏",row(hidden,StageMenuPresentation.Command.TOGGLE_RAIL).label);
+
+        StageMenuPresentation parallel=new StageMenuPresentation(true,false,false,false,false,false,true,false,false,true);
+        assertEquals(Arrays.asList(StageMenuPresentation.Command.KEEP_SCREEN_ON,StageMenuPresentation.Command.DOCK_SETTINGS,
+                StageMenuPresentation.Command.APP_COMBINATIONS,StageMenuPresentation.Command.SHORTCUTS),
+                commands(parallel.workspaceRows()));
+    }
+
+    @Test public void keepScreenOnWorkspaceRowReflectsToggleState() {
+        StageMenuPresentation off=new StageMenuPresentation(true,false,false,false,true,true,false,false,false,false);
+        StageMenuPresentation on=new StageMenuPresentation(true,false,false,false,true,true,false,false,true,false);
+        StageMenuPresentation.Row offRow=row(off,StageMenuPresentation.Command.KEEP_SCREEN_ON);
+        StageMenuPresentation.Row onRow=row(on,StageMenuPresentation.Command.KEEP_SCREEN_ON);
+        assertEquals("屏幕常亮",offRow.label);
+        assertTrue(offRow.toggle);
+        assertFalse(offRow.checked);
+        assertTrue(onRow.checked);
     }
 
     @Test public void switchLabelsStayStableAndCheckedReflectsBothStates() {
@@ -161,6 +184,8 @@ public final class StageMenuPresentationTest {
 
     private static StageMenuPresentation.Row row(StageMenuPresentation presentation,StageMenuPresentation.Command command) {
         for(StageMenuPresentation.Row row:presentation.topRows())if(row.command==command)return row;
+        for(StageMenuPresentation.Row row:presentation.currentApplicationRows())if(row.command==command)return row;
+        for(StageMenuPresentation.Row row:presentation.workspaceRows())if(row.command==command)return row;
         throw new AssertionError("Missing "+command);
     }
 

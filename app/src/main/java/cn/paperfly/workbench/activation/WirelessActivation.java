@@ -190,7 +190,7 @@ public final class WirelessActivation {
         message=pairing?"配对或启动未完成。请保持系统配对弹窗打开，检查配对码；已显示配对成功时可直接点“连接并继续”。":"激活未完成。请开启无线调试；首次使用先配对，也可在高级选项手动填写连接端口。";
         if(pairing&&!"pairing".equals(phase))message="配对已完成，但连接或启动服务未完成。无需重复输入配对码，可点“连接并继续”重试，或在高级选项中填写系统显示的连接端口。";
         else if(error instanceof io.github.muntashirakon.adb.AdbPairingRequiredException)
-            message="本机调试连接未接受当前配对。请核对系统显示的连接端口；端口正确时，再点“首次连接 / 重新配对”重新授权。";
+            message="本机调试连接未接受当前配对。请核对系统显示的连接端口；端口正确时，请重新配对授权。";
         if(error instanceof IOException&&error.getMessage()!=null&&error.getMessage().startsWith("未发现"))message=error.getMessage()+"。可在高级选项填写系统显示的端口重试。";
         if("connect".equals(phase)&&error instanceof IOException&&"未发现连接端口".equals(error.getMessage()))message=AdbDebugState.read(context).connectionHint();
         StringBuilder chain=new StringBuilder();for(Throwable e=error;e!=null&&chain.length()<1500;e=e.getCause())chain.append(e.getClass().getSimpleName()).append(": ").append(e.getMessage()).append('\n');

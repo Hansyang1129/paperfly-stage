@@ -17,6 +17,7 @@ import cn.paperfly.workbench.activation.ShizukuActivation;
 import cn.paperfly.workbench.activation.WirelessActivationActivity;
 import cn.paperfly.workbench.update.UpdateClient;
 import cn.paperfly.workbench.data.WorkspacePersistence;
+import cn.paperfly.workbench.model.ReloadAppPolicy;
 import cn.paperfly.workbench.model.WorkspaceLibrary;
 
 /** A short entry screen. App selection and window management happen inside the workbench. */
@@ -116,8 +117,30 @@ public final class MainActivity extends Activity {
     private void enterWorkspace(){
         if(!active||!authorized||!workspaceLoaded||launching)return;
         route.stayHome();
-        if(library.shouldAutoImportRecentApps())enterRecent(true);
-        else{launching=true;updateEnter();startStage();}
+        ReloadAppPolicy policy=library.reloadAppPolicy;
+        if(policy==ReloadAppPolicy.RESTORE_LAST||library.current.cards.isEmpty()){
+            launching=true;updateEnter();startStage();
+            return;
+        }
+        int request=++entryGeneration;
+        launching=true;updateEnter();
+        if(policy==ReloadAppPolicy.START_EMPTY){
+            applyReloadAndStart(request,null);
+            return;
+        }
+        recentEntry.loadRunningBackground(runningKeys->{
+            if(!active||isFinishing()||isDestroyed()||request!=entryGeneration)return;
+            applyReloadAndStart(request,runningKeys);
+        },()->{
+            if(active&&!isFinishing()&&!isDestroyed()&&request==entryGeneration)startStage();
+        });
+    }
+    private void applyReloadAndStart(int request, java.util.Set<String> runningKeys){
+        WorkspacePersistence.get(this).prepareReloadDraft(runningKeys,definition->{
+            if(active&&!isFinishing()&&!isDestroyed()&&request==entryGeneration)startStage();
+        },message->{
+            if(request==entryGeneration)recentFailed(message==null?"无法更新工作台状态，请重试":message);
+        });
     }
     private void renderEntry(){
         RootActivation.Snapshot root=rootActivation.snapshot();
@@ -206,15 +229,37 @@ public final class MainActivity extends Activity {
         if(!active||isFinishing()||isDestroyed()||generation!=loadGeneration)return;
         library=loaded;home.library(loaded);workspaceLoaded=true;updateEnter();
     }
-    private void setAutoImportRecentApps(boolean enabled) {
+    private void setReloadAppPolicy(ReloadAppPolicy policy) {
         int generation=++loadGeneration;
         workspaceLoaded=false;
         updateEnter();
-        WorkspacePersistence.get(this).setAutoImportRecentApps(enabled,loaded->showLibrary(generation,loaded),message->{
+        WorkspacePersistence.get(this).setReloadAppPolicy(policy,loaded->showLibrary(generation,loaded),message->{
             if(!active||isFinishing()||isDestroyed()||generation!=loadGeneration)return;
             Toast.makeText(this,message,Toast.LENGTH_LONG).show();
             reloadLibrary();
         });
+    }
+    private String reloadPolicyLabel(ReloadAppPolicy policy) {
+        if (policy == ReloadAppPolicy.START_EMPTY) return getString(R.string.home_reload_start_empty);
+        if (policy == ReloadAppPolicy.RESTORE_LAST) return getString(R.string.home_reload_restore_last);
+        return getString(R.string.home_reload_keep_running);
+    }
+    private void reloadPolicyPanel() {
+        ReloadAppPolicy current = library == null ? ReloadAppPolicy.DEFAULT : library.reloadAppPolicy;
+        WorkbenchDialog dialog = new WorkbenchDialog(this, getString(R.string.home_reload_policy),
+                getString(R.string.home_reload_policy_subtitle), 400);
+        addReloadPolicyOption(dialog, ReloadAppPolicy.KEEP_RUNNING, current,
+                R.string.home_reload_keep_running, R.string.home_reload_keep_running_detail);
+        addReloadPolicyOption(dialog, ReloadAppPolicy.START_EMPTY, current,
+                R.string.home_reload_start_empty, R.string.home_reload_start_empty_detail);
+        addReloadPolicyOption(dialog, ReloadAppPolicy.RESTORE_LAST, current,
+                R.string.home_reload_restore_last, R.string.home_reload_restore_last_detail);
+        showDialog(dialog);
+    }
+    private void addReloadPolicyOption(WorkbenchDialog dialog, ReloadAppPolicy option, ReloadAppPolicy current,
+                                       int titleRes, int detailRes) {
+        WorkbenchIcon.Kind icon = option == current ? WorkbenchIcon.Kind.CHECK : WorkbenchIcon.Kind.APPS;
+        dialog.row(icon, getString(titleRes), getString(detailRes), false, false, () -> setReloadAppPolicy(option));
     }
     private void createSet(){if(library!=null)new ApplicationSetEditor(this,library.current.style,this::showDialog,this::reloadLibrary).display();}
     private void manageSets(){if(library!=null)new WorkspaceManager(this,library.current,this::showDialog,definition->{
@@ -240,9 +285,8 @@ public final class MainActivity extends Activity {
     private void helpPanel(){
         WorkbenchDialog dialog=new WorkbenchDialog(this,"帮助与设置","纸飞工作台 · "+BuildConfig.VERSION_NAME,400);
         if(workspaceLoaded){
-            boolean enabled=library.autoImportRecentApps;
-            dialog.switchRow(WorkbenchIcon.Kind.APPS,getString(R.string.home_auto_import_recent),
-                    getString(R.string.home_auto_import_recent_detail),enabled,()->setAutoImportRecentApps(!enabled));
+            dialog.row(WorkbenchIcon.Kind.APPS,getString(R.string.home_reload_policy),
+                    reloadPolicyLabel(library.reloadAppPolicy),true,false,this::reloadPolicyPanel);
         }
         String updateSource=UpdateClient.usesGitHub()?"从 GitHub 检查并安装新版本":"从 NAS 检查并安装新版本";
         dialog.row(WorkbenchIcon.Kind.NEXT,"软件更新",updateSource,true,false,()->{dialog.dismiss();startActivity(new Intent(this,SoftwareUpdateActivity.class));});

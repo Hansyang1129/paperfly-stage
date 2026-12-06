@@ -113,4 +113,18 @@ public class CanvasSizeTest {
             }
         assertEquals(1920,CanvasSize.stableBufferEdge(1080,1920,2.75f,3,style));
     }
+
+    @Test public void stableBufferCoversHiddenRailWhenOpenedWithVisibleRail(){
+        cn.paperfly.workbench.model.WorkspaceStyle visible=cn.paperfly.workbench.model.WorkspaceStyle.DEFAULT;
+        cn.paperfly.workbench.model.WorkspaceStyle hidden=visible.withRailHidden(true);
+        int edge=CanvasSize.stableBufferEdge(2560,1600,2f,5,visible);
+        for(boolean portrait:new boolean[]{false,true})for(boolean full:new boolean[]{false,true}){
+            int width=portrait?1600:2560,height=portrait?2560:1600;
+            StageLayout layout=new StageLayout(width,height,2f,full,5,hidden);
+            layout.dockInset=full?0:Math.round(StageLayout.DOCK_INSET_DP*2f);
+            StageLayout.Bounds target=layout.canvasTarget(0,0);
+            assertTrue(target.width()<=edge);
+            assertTrue(target.height()<=edge);
+        }
+    }
 }
