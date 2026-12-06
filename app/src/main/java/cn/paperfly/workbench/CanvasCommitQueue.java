@@ -12,6 +12,7 @@ final class CanvasCommitQueue {
     private final ArrayDeque<Commit> pending=new ArrayDeque<>();
     private boolean interactionDeferred;
     void add(CanvasSize size,long frameAfterNanos){pending.addLast(new Commit(size,frameAfterNanos));}
+    boolean isEmpty(){return pending.isEmpty();}
     CanvasSize ready(long frameNanos){
         CanvasSize size=null;
         while(!pending.isEmpty()&&frameNanos>=pending.peekFirst().after)size=pending.removeFirst().size;

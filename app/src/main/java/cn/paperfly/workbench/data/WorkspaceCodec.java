@@ -25,7 +25,7 @@ import java.util.UUID;
 
 /** Versioned local format. New fields require a schema migration, not silent fallback. */
 public final class WorkspaceCodec {
-    public static final int SCHEMA_VERSION = 16;
+    public static final int SCHEMA_VERSION = 17;
 
     public WorkspaceLibrary decode(String json) throws IOException {
         try {
@@ -41,6 +41,7 @@ public final class WorkspaceCodec {
             if (!(autoImport instanceof Boolean)) throw new IllegalArgumentException("Invalid automatic import setting");
             MenuPreferences menuPreferences = version >= 14
                     ? readMenuPreferences(root.getJSONObject("menuPreferences")) : MenuPreferences.DEFAULT;
+            if (version < 17) menuPreferences = menuPreferences.withRailKeepActive(false);
             if (version >= 15) {
                 Map<String, AppDisplayProfile> profiles = readDisplayProfiles(root.getJSONObject("displayProfiles"));
                 return new WorkspaceLibrary(readDefinition(root.getJSONObject("current"), version), saved, choices,

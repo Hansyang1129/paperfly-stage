@@ -9,28 +9,31 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Display;
 import android.view.OrientationEventListener;
 import android.view.Surface;
 
 /**
- * Applies {@link RotationHysteresisPolicy} to {@link StageActivity} so slight tilts
- * do not trigger expensive full-stage rotations, while honoring the system auto-rotate setting.
+ * Applies {@link RotationHysteresisPolicy} to {@link StageActivity} on compact phones (&lt; 600 dp)
+ * so slight tilts do not trigger expensive full-stage rotations, while leaving large-screen tablets
+ * on {@code SCREEN_ORIENTATION_UNSPECIFIED} to avoid {@code ignoreOrientationRequest} letterboxing.
  */
 final class StageRotationController {
     private static final String TAG = "WorkbenchRotation";
 
     private final Activity activity;
     private final RotationHysteresisPolicy policy = new RotationHysteresisPolicy();
+    private final RotationHysteresisPolicy.SyncGuard syncGuard = new RotationHysteresisPolicy.SyncGuard();
     private final OrientationEventListener sensorListener;
     private final ContentObserver autoRotateObserver;
 
     private boolean active;
     private boolean observerRegistered;
     private boolean lockedByController;
-    private boolean naturalLandscape;
-    private boolean compactPhone;
+    private boolean autoRotateEnabled;
+    private boolean inMultiWindow;
 
     StageRotationController(Activity activity) {
         this.activity = activity;
@@ -65,6 +68,7 @@ final class StageRotationController {
 
     void onPause() {
         active = false;
+        syncGuard.clearInFlight();
         sensorListener.disable();
         policy.reset();
         if (observerRegistered) {
@@ -84,14 +88,7 @@ final class StageRotationController {
 
     void onConfigurationChanged() {
         if (!active) return;
-        updateDeviceMetrics();
-        if (shouldControlRotation()) {
-            policy.syncCurrentRotation(currentSurfaceRotation());
-        } else {
-            sensorListener.disable();
-            policy.reset();
-            releaseOrientationLock();
-        }
+        syncState();
     }
 
     void onDestroy() {
@@ -100,39 +97,70 @@ final class StageRotationController {
     }
 
     private void syncState() {
-        updateDeviceMetrics();
-        if (!shouldControlRotation()) {
+        refreshControlState();
+        Rect maxBounds = activity.getWindowManager().getMaximumWindowMetrics().getBounds();
+        Rect curBounds = activity.getWindowManager().getCurrentWindowMetrics().getBounds();
+        float currentDensity = Math.max(1f, activity.getResources().getDisplayMetrics().density);
+        float stableDensity = DisplayMetrics.DENSITY_DEVICE_STABLE / (float) DisplayMetrics.DENSITY_DEFAULT;
+        boolean wasLetterboxed = syncGuard.letterboxDetected;
+        int effectiveRotation = syncGuard.sync(
+                currentSurfaceRotation(),
+                SystemClock.uptimeMillis(),
+                maxBounds.width(),
+                maxBounds.height(),
+                curBounds.width(),
+                curBounds.height(),
+                currentDensity,
+                stableDensity,
+                autoRotateEnabled,
+                inMultiWindow,
+                sensorListener.canDetectOrientation(),
+                lockedByController);
+        if (!wasLetterboxed && syncGuard.letterboxDetected) {
+            Log.w(TAG, "LETTERBOX_DETECTED cur=" + curBounds + " max=" + maxBounds + " -> unlocking");
+        }
+        if (effectiveRotation < 0) {
             sensorListener.disable();
             policy.reset();
             releaseOrientationLock();
             return;
         }
-        int rotation = currentSurfaceRotation();
-        policy.syncCurrentRotation(rotation);
-        applySurfaceRotation(rotation);
+        policy.syncCurrentRotation(effectiveRotation);
+        applySurfaceRotation(effectiveRotation);
         sensorListener.enable();
     }
 
     private void handleSensorSample(int orientation) {
         if (!active) return;
-        if (!shouldControlRotation()) {
+        if (!shouldControlRotationCached()) {
+            syncGuard.clearInFlight();
             sensorListener.disable();
             policy.reset();
             releaseOrientationLock();
             return;
         }
-        int next = policy.onSensorOrientation(orientation, SystemClock.uptimeMillis(), true, compactPhone);
+        long now = SystemClock.uptimeMillis();
+        int next = policy.onSensorOrientation(orientation, now, true, syncGuard.compactPhone);
         if (next >= 0) {
             Log.i(TAG, "SWITCH rotation=" + next + " deg=" + orientation
-                    + " phone=" + compactPhone + " naturalLandscape=" + naturalLandscape);
+                    + " phone=" + syncGuard.compactPhone + " naturalLandscape=" + syncGuard.naturalLandscape);
+            syncGuard.markInFlight(next, now);
             applySurfaceRotation(next);
         }
     }
 
-    private boolean shouldControlRotation() {
-        return isAutoRotateEnabled()
-                && !activity.isInMultiWindowMode()
-                && sensorListener.canDetectOrientation();
+    private void refreshControlState() {
+        autoRotateEnabled = isAutoRotateEnabled();
+        inMultiWindow = activity.isInMultiWindowMode();
+    }
+
+    private boolean shouldControlRotationCached() {
+        return RotationHysteresisPolicy.shouldLockOrientation(
+                autoRotateEnabled,
+                inMultiWindow,
+                sensorListener.canDetectOrientation(),
+                syncGuard.compactPhone,
+                syncGuard.letterboxDetected);
     }
 
     private boolean isAutoRotateEnabled() {
@@ -142,15 +170,6 @@ final class StageRotationController {
         } catch (Exception ignored) {
             return false;
         }
-    }
-
-    private void updateDeviceMetrics() {
-        Rect bounds = activity.getWindowManager().getCurrentWindowMetrics().getBounds();
-        int width = Math.max(1, bounds.width());
-        int height = Math.max(1, bounds.height());
-        float density = Math.max(1f, activity.getResources().getDisplayMetrics().density);
-        compactPhone = Math.min(width, height) / density < 600f;
-        naturalLandscape = RotationHysteresisPolicy.isNaturalLandscape(currentSurfaceRotation(), width, height);
     }
 
     private int currentSurfaceRotation() {
@@ -170,7 +189,7 @@ final class StageRotationController {
     }
 
     private void applySurfaceRotation(int surfaceRotation) {
-        int requested = screenOrientationFor(naturalLandscape, surfaceRotation);
+        int requested = screenOrientationFor(syncGuard.naturalLandscape, surfaceRotation);
         lockedByController = true;
         if (activity.getRequestedOrientation() != requested) {
             activity.setRequestedOrientation(requested);
@@ -178,6 +197,7 @@ final class StageRotationController {
     }
 
     private void releaseOrientationLock() {
+        syncGuard.clearInFlight();
         if (!lockedByController) return;
         lockedByController = false;
         if (activity.getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {

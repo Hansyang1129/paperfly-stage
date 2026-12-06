@@ -19,12 +19,26 @@ final class Activation {
     static void writeScript(Context context) throws IOException {
         File dir = context.getExternalFilesDir(null);
         if (dir == null) throw new IOException("应用文件目录不可用，请解锁设备后重试");
+        byte[] expected = scriptBody(context).getBytes(StandardCharsets.UTF_8);
+        File target = new File(dir, "activate.sh");
+        if (target.isFile() && target.length() == expected.length) {
+            try (java.io.FileInputStream in = new java.io.FileInputStream(target)) {
+                byte[] existing = new byte[expected.length];
+                int offset = 0;
+                while (offset < existing.length) {
+                    int count = in.read(existing, offset, existing.length - offset);
+                    if (count < 0) break;
+                    offset += count;
+                }
+                if (offset == existing.length && java.util.Arrays.equals(existing, expected)) return;
+            } catch (IOException ignored) {}
+        }
         File temporary = new File(dir, "activate.sh.tmp");
         try (FileOutputStream out = new FileOutputStream(temporary)) {
-            out.write(scriptBody(context).getBytes(StandardCharsets.UTF_8));
+            out.write(expected);
             out.getFD().sync();
         }
-        if (!temporary.renameTo(new File(dir, "activate.sh"))) throw new IOException("无法生成 USB 激活脚本");
+        if (!temporary.renameTo(target)) throw new IOException("无法生成 USB 激活脚本");
     }
 
     static String scriptBody(Context context) throws IOException {

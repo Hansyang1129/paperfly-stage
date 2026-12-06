@@ -59,4 +59,21 @@ public class TaskHandoffTest {
         Fake f=new Fake(task(1,10,0));f.failRestore=true;
         assertEquals("restore failed",assertThrows(Exception.class,()->TaskHandoff.returnBehind(Map.of(10,0),f)).getMessage());
     }
+    @Test public void verifiedTaskHandoffMovesOnlyMatchingTaskAndTokenWithoutSweepingPeersOnDisplay()throws Exception{
+        Object expectedToken=new Object();
+        TaskHandoff.Task spawned=new TaskHandoff.Task(101,15,0,expectedToken);
+        TaskHandoff.Task foreignPeerOnSameDisplay=new TaskHandoff.Task(102,15,0,new Object());
+        TaskHandoff.Task mismatchedTokenSameId=new TaskHandoff.Task(103,15,0,new Object());
+        TaskHandoff.Task alreadyOnMainDisplay=new TaskHandoff.Task(104,0,0,new Object());
+        Fake f=new Fake(spawned,foreignPeerOnSameDisplay,mismatchedTokenSameId,alreadyOnMainDisplay);
+
+        TaskHandoff.returnVerifiedTasksBehind(Arrays.asList(
+                new TaskHandoff.Task(101,15,0,expectedToken),
+                new TaskHandoff.Task(103,15,0,new Object()),
+                new TaskHandoff.Task(104,0,0,alreadyOnMainDisplay.token)),f);
+
+        assertEquals(Collections.singletonList(101),f.moved);
+        assertEquals(Set.of(101),f.background);
+        assertTrue(f.hidden.isEmpty());
+    }
 }

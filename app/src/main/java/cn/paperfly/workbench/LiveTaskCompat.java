@@ -5,24 +5,39 @@ import android.content.ComponentName;
 import android.graphics.Rect;
 import android.os.Build;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Shell-side view of Android 11 stacks and Android 12+ root tasks. */
 @SuppressLint({"PrivateApi", "BlockedPrivateApi"})
 final class LiveTaskCompat {
+    private static volatile Method cachedGetService;
+    private static final ConcurrentHashMap<Class<?>, ManagerMethods> MANAGER_METHODS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Class<?>, TaskFields> TASK_FIELDS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Class<?>, ConfigFields> CONFIG_FIELDS = new ConcurrentHashMap<>();
+
     private final Object manager;
     private final boolean legacy;
+    private final ManagerMethods methods;
 
     static LiveTaskCompat connect() throws ReflectiveOperationException {
-        Object manager = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null);
+        Method getService = cachedGetService;
+        if (getService == null) {
+            getService = Class.forName("android.app.ActivityTaskManager").getMethod("getService");
+            cachedGetService = getService;
+        }
+        Object manager = getService.invoke(null);
         return new LiveTaskCompat(manager, Build.VERSION.SDK_INT);
     }
 
     LiveTaskCompat(Object manager, int sdk) {
         this.manager = manager;
         legacy = sdk == Build.VERSION_CODES.R;
+        methods = manager == null ? null : MANAGER_METHODS.computeIfAbsent(
+                manager.getClass(), type -> new ManagerMethods(type, legacy));
     }
 
     Object manager() { return manager; }
@@ -30,7 +45,7 @@ final class LiveTaskCompat {
     List<Root> roots() throws ReflectiveOperationException { return roots(false); }
 
     List<Root> roots(boolean includeFocus) throws ReflectiveOperationException {
-        List<?> infos = (List<?>) method(legacy ? "getAllStackInfos" : "getAllRootTaskInfos").invoke(manager);
+        List<?> infos = (List<?>) methods.getAll().invoke(manager);
         Root focused = legacy && includeFocus ? focusedRoot() : null;
         List<Root> result = new ArrayList<>(infos.size());
         for (Object info : infos) result.add(read(info, focused, false));
@@ -43,34 +58,31 @@ final class LiveTaskCompat {
             for (Root root : roots()) if (root.displayId == displayId) result.add(root);
             return result;
         }
-        List<?> infos = (List<?>) method("getAllRootTaskInfosOnDisplay", int.class).invoke(manager, displayId);
+        List<?> infos = (List<?>) methods.getOnDisplay().invoke(manager, displayId);
         List<Root> result = new ArrayList<>(infos.size());
         for (Object info : infos) result.add(read(info, null, false));
         return result;
     }
 
     Root focusedRoot() throws ReflectiveOperationException {
-        Object info = method(legacy ? "getFocusedStackInfo" : "getFocusedRootTaskInfo").invoke(manager);
+        Object info = methods.getFocused().invoke(manager);
         return info == null ? null : read(info, null, true);
     }
 
     void moveRootToDisplay(Root root, int displayId) throws ReflectiveOperationException {
-        method(legacy ? "moveStackToDisplay" : "moveRootTaskToDisplay", int.class, int.class)
-                .invoke(manager, root.id, displayId);
+        methods.moveToDisplay().invoke(manager, root.id, displayId);
     }
 
     void focusDisplay(int displayId, int hostTask, int ownerUser) throws ReflectiveOperationException {
-        Method focusTop;
-        try {
-            focusTop = method("focusTopTask", int.class);
-        } catch (NoSuchMethodException unavailable) {
+        Method focusTop = methods.focusTopTask();
+        if (focusTop == null) {
             // Android 11–13 can focus a specific stack/root. Use only the verified host
             // on display 0, or a visible task belonging to the owner of our display.
             for (Root root : roots()) {
                 if (root.displayId != displayId || root.userId != ownerUser || !root.visible || root.topActivity == null)
                     continue;
                 if (displayId == 0 && root.id != hostTask) continue;
-                method(legacy ? "setFocusedStack" : "setFocusedRootTask", int.class).invoke(manager, root.id);
+                methods.setFocused().invoke(manager, root.id);
                 return;
             }
             return;
@@ -78,33 +90,123 @@ final class LiveTaskCompat {
         focusTop.invoke(manager, displayId);
     }
 
-    private Method method(String name, Class<?>... parameters) throws NoSuchMethodException {
-        return manager.getClass().getMethod(name, parameters);
-    }
-
     private Root read(Object info, Root focused, boolean readingFocused) throws ReflectiveOperationException {
         Class<?> type = info.getClass();
-        int id = type.getField(legacy ? "stackId" : "taskId").getInt(info);
-        int displayId = type.getField("displayId").getInt(info);
-        int userId = type.getField("userId").getInt(info);
-        int[] children = (int[]) type.getField(legacy ? "taskIds" : "childTaskIds").get(info);
+        TaskFields fields = TASK_FIELDS.get(type);
+        if (fields == null) {
+            fields = new TaskFields(type, legacy);
+            TASK_FIELDS.putIfAbsent(type, fields);
+        }
+        int id = fields.id.getInt(info);
+        int displayId = fields.displayId.getInt(info);
+        int userId = fields.userId.getInt(info);
+        int[] children = (int[]) fields.children.get(info);
         ComponentName base;
         if (legacy) {
-            String[] names = (String[]) type.getField("taskNames").get(info);
+            String[] names = (String[]) fields.taskNames.get(info);
             base = children != null && children.length == 1 && names != null && names.length == 1
                     && names[0] != null ? ComponentName.unflattenFromString(names[0]) : null;
-            int[] users = (int[]) type.getField("taskUserIds").get(info);
+            int[] users = (int[]) fields.taskUserIds.get(info);
             userId = legacyOwner(children, users);
         } else {
-            base = (ComponentName) type.getField("baseActivity").get(info);
+            base = (ComponentName) fields.baseActivity.get(info);
         }
-        Object token = type.getField(legacy ? "stackToken" : "token").get(info);
+        Object token = fields.token.get(info);
         boolean isFocused = legacy ? readingFocused || focused != null && focused.id == id
                 && focused.displayId == displayId && token != null && token.equals(focused.token)
-                : type.getField("isFocused").getBoolean(info);
-        return new Root(id, displayId, userId, type.getField("visible").getBoolean(info), isFocused,
-                (ComponentName) type.getField("topActivity").get(info), base, token, children,
-                type.getField("configuration").get(info), info);
+                : fields.isFocused.getBoolean(info);
+        return new Root(id, displayId, userId, fields.visible.getBoolean(info), isFocused,
+                (ComponentName) fields.topActivity.get(info), base, token, children,
+                fields.configuration.get(info), info);
+    }
+
+    private static final class ManagerMethods {
+        private final Class<?> type;
+        private final boolean legacy;
+        private volatile Method getAll, getOnDisplay, getFocused, moveToDisplay, focusTopTask, setFocused;
+        private volatile boolean focusTopChecked;
+
+        ManagerMethods(Class<?> type, boolean legacy) {
+            this.type = type;
+            this.legacy = legacy;
+        }
+
+        Method getAll() throws NoSuchMethodException {
+            Method m = getAll;
+            if (m == null) getAll = m = type.getMethod(legacy ? "getAllStackInfos" : "getAllRootTaskInfos");
+            return m;
+        }
+
+        Method getOnDisplay() throws NoSuchMethodException {
+            Method m = getOnDisplay;
+            if (m == null) getOnDisplay = m = type.getMethod("getAllRootTaskInfosOnDisplay", int.class);
+            return m;
+        }
+
+        Method getFocused() throws NoSuchMethodException {
+            Method m = getFocused;
+            if (m == null) getFocused = m = type.getMethod(legacy ? "getFocusedStackInfo" : "getFocusedRootTaskInfo");
+            return m;
+        }
+
+        Method moveToDisplay() throws NoSuchMethodException {
+            Method m = moveToDisplay;
+            if (m == null) moveToDisplay = m = type.getMethod(
+                    legacy ? "moveStackToDisplay" : "moveRootTaskToDisplay", int.class, int.class);
+            return m;
+        }
+
+        Method focusTopTask() {
+            if (!focusTopChecked) {
+                try { focusTopTask = type.getMethod("focusTopTask", int.class); }
+                catch (NoSuchMethodException unavailable) { focusTopTask = null; }
+                focusTopChecked = true;
+            }
+            return focusTopTask;
+        }
+
+        Method setFocused() throws NoSuchMethodException {
+            Method m = setFocused;
+            if (m == null) setFocused = m = type.getMethod(
+                    legacy ? "setFocusedStack" : "setFocusedRootTask", int.class);
+            return m;
+        }
+    }
+
+    private static final class TaskFields {
+        final Field id, displayId, userId, children, baseActivity, taskNames, taskUserIds, token,
+                isFocused, visible, topActivity, configuration;
+
+        TaskFields(Class<?> type, boolean legacy) throws NoSuchFieldException {
+            id = type.getField(legacy ? "stackId" : "taskId");
+            displayId = type.getField("displayId");
+            userId = type.getField("userId");
+            children = type.getField(legacy ? "taskIds" : "childTaskIds");
+            if (legacy) {
+                taskNames = type.getField("taskNames");
+                taskUserIds = type.getField("taskUserIds");
+                baseActivity = null;
+                isFocused = null;
+            } else {
+                taskNames = null;
+                taskUserIds = null;
+                baseActivity = type.getField("baseActivity");
+                isFocused = type.getField("isFocused");
+            }
+            token = type.getField(legacy ? "stackToken" : "token");
+            visible = type.getField("visible");
+            topActivity = type.getField("topActivity");
+            configuration = type.getField("configuration");
+        }
+    }
+
+    private static final class ConfigFields {
+        final Field windowConfiguration;
+        volatile Method activityType, windowingMode, bounds;
+
+        ConfigFields(Class<?> type) throws NoSuchFieldException {
+            windowConfiguration = type.getField("windowConfiguration");
+        }
     }
 
     private static int legacyOwner(int[] children, int[] users) {
@@ -144,18 +246,34 @@ final class LiveTaskCompat {
 
         int[] children() { return children == null ? null : children.clone(); }
 
+        private ConfigFields configFields() throws ReflectiveOperationException {
+            Class<?> type = configuration.getClass();
+            ConfigFields fields = CONFIG_FIELDS.get(type);
+            if (fields == null) {
+                fields = new ConfigFields(type);
+                CONFIG_FIELDS.putIfAbsent(type, fields);
+            }
+            return fields;
+        }
+
         private Object windowConfiguration() throws ReflectiveOperationException {
-            return configuration.getClass().getField("windowConfiguration").get(configuration);
+            return configFields().windowConfiguration.get(configuration);
         }
 
         int activityType() throws ReflectiveOperationException {
-            Object window = windowConfiguration();
-            return (int) window.getClass().getMethod("getActivityType").invoke(window);
+            ConfigFields fields = configFields();
+            Object window = fields.windowConfiguration.get(configuration);
+            Method method = fields.activityType;
+            if (method == null) fields.activityType = method = window.getClass().getMethod("getActivityType");
+            return (int) method.invoke(window);
         }
 
         int windowingMode() throws ReflectiveOperationException {
-            Object window = windowConfiguration();
-            return (int) window.getClass().getMethod("getWindowingMode").invoke(window);
+            ConfigFields fields = configFields();
+            Object window = fields.windowConfiguration.get(configuration);
+            Method method = fields.windowingMode;
+            if (method == null) fields.windowingMode = method = window.getClass().getMethod("getWindowingMode");
+            return (int) method.invoke(window);
         }
 
         String windowingModeName() {
@@ -172,8 +290,11 @@ final class LiveTaskCompat {
         }
 
         Rect bounds() throws ReflectiveOperationException {
-            Object window = windowConfiguration();
-            return new Rect((Rect) window.getClass().getMethod("getBounds").invoke(window));
+            ConfigFields fields = configFields();
+            Object window = fields.windowConfiguration.get(configuration);
+            Method method = fields.bounds;
+            if (method == null) fields.bounds = method = window.getClass().getMethod("getBounds");
+            return new Rect((Rect) method.invoke(window));
         }
     }
 }

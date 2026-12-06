@@ -38,6 +38,126 @@ final class RotationHysteresisPolicy {
         return rotated90or270 ? height > width : width > height;
     }
 
+    /**
+     * Classifies whether the physical display is a compact phone (&lt; 600 dp smallest width).
+     * Checks both current density and {@code DENSITY_DEVICE_STABLE} so an 8.8" mini-tablet
+     * (e.g. 1904x3040 @ 440 dpi = 692 dp) zoomed to large display size (e.g. 540 dpi = 564 dp)
+     * is still recognized as a tablet rather than locking orientation into a letterbox.
+     */
+    static boolean isCompactPhoneDisplay(int maxWidthPx, int maxHeightPx,
+                                         float currentDensity, float stableDensity) {
+        int minSidePx = Math.min(Math.max(1, maxWidthPx), Math.max(1, maxHeightPx));
+        float curSwDp = minSidePx / Math.max(1f, currentDensity);
+        float stableSwDp = stableDensity > 0f ? (minSidePx / Math.max(1f, stableDensity)) : curSwDp;
+        return Math.max(curSwDp, stableSwDp) < 600f;
+    }
+
+    /**
+     * Detects whether a non-multi-window fullscreen Activity has been orientation-letterboxed
+     * inside a larger display (either opposite aspect orientation or &gt;10% pillarbox/letterbox).
+     * Ignores minor cutout/notch bands (&lt;10% along the same orientation).
+     */
+    static boolean isOrientationLetterboxed(int currentWidth, int currentHeight,
+                                            int maxWidth, int maxHeight) {
+        if (currentWidth <= 0 || currentHeight <= 0 || maxWidth <= 0 || maxHeight <= 0) return false;
+        if (maxWidth != maxHeight && currentWidth != currentHeight
+                && (currentWidth > currentHeight) != (maxWidth > maxHeight)) {
+            return true;
+        }
+        return currentWidth < maxWidth * 0.9f || currentHeight < maxHeight * 0.9f;
+    }
+
+    /**
+     * Only compact phones (smallest width &lt; 600 dp) without display-level orientation letterboxing
+     * should lock Activity requestedOrientation for tilt hysteresis. Large-screen tablets typically
+     * enable {@code ignoreOrientationRequest} / OEM compat letterboxing, where requesting a fixed
+     * orientation cannot delay display rotation and instead traps the stage in a portrait pillarbox.
+     */
+    static boolean shouldLockOrientation(boolean autoRotateEnabled, boolean multiWindow,
+                                         boolean hasSensor, boolean compactPhone) {
+        return shouldLockOrientation(autoRotateEnabled, multiWindow, hasSensor, compactPhone, false);
+    }
+
+    static boolean shouldLockOrientation(boolean autoRotateEnabled, boolean multiWindow,
+                                         boolean hasSensor, boolean compactPhone,
+                                         boolean letterboxDetected) {
+        return compactPhone && !letterboxDetected && autoRotateEnabled && !multiWindow && hasSensor;
+    }
+
+    /**
+     * Pure-Java transition guard shared with {@link StageRotationController} so mid-rotation
+     * callbacks (where {@code display.getRotation()} and {@code WindowMetrics} update in different
+     * ticks) cannot corrupt {@code naturalLandscape}, falsely latch {@code letterboxDetected}, or
+     * revert an in-flight orientation switch.
+     */
+    static final class SyncGuard {
+        static final long IN_FLIGHT_SWITCH_TIMEOUT_MS = 600L;
+
+        boolean naturalLandscape;
+        boolean compactPhone;
+        boolean letterboxDetected;
+        int lastDisplayMinPx;
+        int lastDisplayMaxPx;
+        int inFlightTargetRotation = -1;
+        long inFlightUntilUptimeMs = -1L;
+
+        void markInFlight(int targetRotation, long nowUptimeMs) {
+            inFlightTargetRotation = targetRotation;
+            inFlightUntilUptimeMs = nowUptimeMs + IN_FLIGHT_SWITCH_TIMEOUT_MS;
+        }
+
+        void clearInFlight() {
+            inFlightTargetRotation = -1;
+            inFlightUntilUptimeMs = -1L;
+        }
+
+        /**
+         * Updates display classification and returns the effective surface rotation to lock,
+         * or {@code -1} when orientation locking should be disabled/released.
+         */
+        int sync(int surfaceRotation, long nowUptimeMs,
+                 int maxWidth, int maxHeight, int curWidth, int curHeight,
+                 float currentDensity, float stableDensity,
+                 boolean autoRotateEnabled, boolean multiWindow,
+                 boolean hasSensor, boolean lockedByController) {
+            int width = Math.max(1, maxWidth);
+            int height = Math.max(1, maxHeight);
+            int minPx = Math.min(width, height);
+            int maxPx = Math.max(width, height);
+            boolean displayChanged = minPx != lastDisplayMinPx || maxPx != lastDisplayMaxPx;
+            if (displayChanged) {
+                lastDisplayMinPx = minPx;
+                lastDisplayMaxPx = maxPx;
+                letterboxDetected = false;
+                clearInFlight();
+            }
+
+            boolean inFlight = false;
+            if (inFlightTargetRotation >= 0) {
+                if (surfaceRotation == inFlightTargetRotation || nowUptimeMs >= inFlightUntilUptimeMs) {
+                    clearInFlight();
+                } else {
+                    inFlight = true;
+                }
+            }
+
+            compactPhone = isCompactPhoneDisplay(width, height, currentDensity, stableDensity);
+            if (!inFlight) {
+                naturalLandscape = isNaturalLandscape(surfaceRotation, width, height);
+                if (lockedByController && !multiWindow
+                        && isOrientationLetterboxed(curWidth, curHeight, width, height)) {
+                    letterboxDetected = true;
+                }
+            }
+
+            if (!shouldLockOrientation(autoRotateEnabled, multiWindow, hasSensor, compactPhone, letterboxDetected)) {
+                clearInFlight();
+                return -1;
+            }
+            return inFlight ? inFlightTargetRotation : surfaceRotation;
+        }
+    }
+
     static int toleranceDegrees(boolean compactPhone, int targetRotation) {
         if (!compactPhone) return TABLET_TOLERANCE_DEGREES;
         return targetRotation == ROTATION_0

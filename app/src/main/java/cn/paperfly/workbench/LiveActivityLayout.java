@@ -7,11 +7,17 @@ import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.view.WindowInsets;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Reads optional platform layout metadata after the engine has verified the task's ownership. */
 @SuppressLint({"PrivateApi", "BlockedPrivateApi"})
 final class LiveActivityLayout {
+    private static final Object MISSING = new Object();
+    private static final ConcurrentHashMap<Class<?>, ConcurrentHashMap<String, Object>> FIELD_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Class<?>, Object> LETTERBOX_METHOD_CACHE = new ConcurrentHashMap<>();
+
     private LiveActivityLayout() {}
 
     static Bundle read(Object task, ComponentName top, int width, int height, int density) {
@@ -136,11 +142,24 @@ final class LiveActivityLayout {
 
     private static boolean isLetterboxed(Object compat) {
         if (compat == null) return false;
-        try {
-            return Boolean.TRUE.equals(compat.getClass().getMethod("isTopActivityLetterboxed").invoke(compat));
-        } catch (ReflectiveOperationException | SecurityException unavailable) {
-            return Boolean.TRUE.equals(field(compat, "topActivityBoundsLetterboxed"));
+        Class<?> type = compat.getClass();
+        Object cached = LETTERBOX_METHOD_CACHE.get(type);
+        if (cached == null) {
+            try {
+                cached = type.getMethod("isTopActivityLetterboxed");
+            } catch (ReflectiveOperationException | SecurityException unavailable) {
+                cached = MISSING;
+            }
+            LETTERBOX_METHOD_CACHE.putIfAbsent(type, cached);
         }
+        if (cached instanceof Method method) {
+            try {
+                return Boolean.TRUE.equals(method.invoke(compat));
+            } catch (ReflectiveOperationException | SecurityException unavailable) {
+                return Boolean.TRUE.equals(field(compat, "topActivityBoundsLetterboxed"));
+            }
+        }
+        return Boolean.TRUE.equals(field(compat, "topActivityBoundsLetterboxed"));
     }
 
     private static Rect contained(Object value, int width, int height) {
@@ -152,9 +171,21 @@ final class LiveActivityLayout {
 
     private static Object field(Object target, String name) {
         if (target == null) return null;
+        Class<?> type = target.getClass();
+        ConcurrentHashMap<String, Object> fields = FIELD_CACHE.computeIfAbsent(type, k -> new ConcurrentHashMap<>());
+        Object cached = fields.get(name);
+        if (cached == null) {
+            try {
+                cached = type.getField(name);
+            } catch (ReflectiveOperationException | SecurityException unavailable) {
+                cached = MISSING;
+            }
+            fields.putIfAbsent(name, cached);
+        }
+        if (!(cached instanceof Field)) return null;
         try {
-            return target.getClass().getField(name).get(target);
-        } catch (ReflectiveOperationException | SecurityException unavailable) {
+            return ((Field) cached).get(target);
+        } catch (IllegalAccessException | RuntimeException unavailable) {
             return null;
         }
     }

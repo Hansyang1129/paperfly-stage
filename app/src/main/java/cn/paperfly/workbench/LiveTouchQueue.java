@@ -37,29 +37,31 @@ final class LiveTouchQueue {
         this.maxQueuedMoves = Math.max(1, maxQueuedMoves);
     }
 
-    synchronized void enqueue(Item item) {
+    void enqueue(Item item) {
         if (item == null || item.run == null) return;
         Item dropped = null;
-        if (item.coalescableMove) {
-            // Only shed an earlier queued ACTION_MOVE if it sits in the contiguous tail of
-            // matching moves for this display, so ordering relative to DOWN/UP/focus/keys stays exact.
-            int matchingTail = 0;
-            Item oldestMatching = null;
-            Iterator<Item> reverse = queue.descendingIterator();
-            while (reverse.hasNext()) {
-                Item candidate = reverse.next();
-                if (candidate.displayId != item.displayId) continue;
-                if (!candidate.coalescableMove || candidate.pointerCount != item.pointerCount) break;
-                matchingTail++;
-                oldestMatching = candidate;
+        synchronized (this) {
+            if (item.coalescableMove) {
+                // Only shed an earlier queued ACTION_MOVE if it sits in the contiguous tail of
+                // matching moves for this display, so ordering relative to DOWN/UP/focus/keys stays exact.
+                int matchingTail = 0;
+                Item oldestMatching = null;
+                Iterator<Item> reverse = queue.descendingIterator();
+                while (reverse.hasNext()) {
+                    Item candidate = reverse.next();
+                    if (candidate.displayId != item.displayId) continue;
+                    if (!candidate.coalescableMove || candidate.pointerCount != item.pointerCount) break;
+                    matchingTail++;
+                    oldestMatching = candidate;
+                }
+                if (matchingTail >= maxQueuedMoves && oldestMatching != null) {
+                    queue.remove(oldestMatching);
+                    dropped = oldestMatching;
+                }
             }
-            if (matchingTail >= maxQueuedMoves && oldestMatching != null) {
-                queue.remove(oldestMatching);
-                dropped = oldestMatching;
-            }
+            queue.addLast(item);
+            notify();
         }
-        queue.addLast(item);
-        notifyAll();
         if (dropped != null && dropped.onDrop != null) {
             dropped.onDrop.run();
         }

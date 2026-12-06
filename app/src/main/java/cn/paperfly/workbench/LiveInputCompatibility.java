@@ -4,11 +4,16 @@ package cn.paperfly.workbench;
 final class LiveInputCompatibility {
     static final String SECURE_INPUT_PROPERTY="persist.security.adbinput";
     static final String SECURE_INPUT_BLOCKED="secureInputBlocked";
+    static final String SECURE_INPUT_NOT_NEEDED="secureInputNotNeeded";
 
     private LiveInputCompatibility() {}
 
+    static boolean mayNeedSecureInputGuide(String manufacturer,int serviceUid){
+        return "xiaomi".equalsIgnoreCase(manufacturer)&&serviceUid==2000;
+    }
+
     static boolean needsSecureInputGuide(String manufacturer,int serviceUid,String property,boolean securityRejected){
-        if(!"xiaomi".equalsIgnoreCase(manufacturer)||serviceUid!=2000)return false;
+        if(!mayNeedSecureInputGuide(manufacturer,serviceUid))return false;
         return securityRejected||"0".equals(property)||"false".equalsIgnoreCase(property);
     }
 

@@ -56,4 +56,24 @@ public class WindowLoadQueueTest {
         WindowLoadQueue<String> q=new WindowLoadQueue<>();q.add("removed");q.add("b");q.cancel("removed",0);q.interaction(1000);
         assertNull(q.next(1499));assertEquals("b",q.next(1500));
     }
+    @Test public void nextDelayReportsExactWakeupWithoutBusyPolling(){
+        WindowLoadQueue<String> q=new WindowLoadQueue<>();
+        assertEquals(-1L,q.nextDelayMs(0));
+        q.add("a");q.add("b");
+        assertEquals(0L,q.nextDelayMs(100));
+        assertEquals("a",q.next(100));
+        // While open Binder RPC is in flight, no polling timer is needed.
+        assertEquals(-1L,q.nextDelayMs(120));
+        q.opened("a",200,false);
+        // Once opened, wake exactly at the first-frame timeout deadline.
+        assertEquals(WindowLoadQueue.FRAME_TIMEOUT_MS,q.nextDelayMs(200));
+        assertEquals(WindowLoadQueue.FRAME_TIMEOUT_MS-500,q.nextDelayMs(700));
+        q.frame("a",800);
+        // After first frame, wake exactly when settle expires.
+        assertEquals(WindowLoadQueue.SETTLE_MS,q.nextDelayMs(800));
+        assertEquals(0L,q.nextDelayMs(800+WindowLoadQueue.SETTLE_MS));
+        assertEquals("b",q.next(800+WindowLoadQueue.SETTLE_MS));
+        q.failed("b",2000);
+        assertEquals(-1L,q.nextDelayMs(2000));
+    }
 }

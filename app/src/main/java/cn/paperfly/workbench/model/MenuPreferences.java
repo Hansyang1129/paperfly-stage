@@ -2,7 +2,7 @@ package cn.paperfly.workbench.model;
 
 /** Global stage menu preferences shared across the current draft and saved recipes. */
 public final class MenuPreferences {
-    public static final MenuPreferences DEFAULT = new MenuPreferences(true, false, false, true);
+    public static final MenuPreferences DEFAULT = new MenuPreferences(false, false, false, true);
 
     public final boolean railKeepActive;
     public final boolean workspaceFullscreen;

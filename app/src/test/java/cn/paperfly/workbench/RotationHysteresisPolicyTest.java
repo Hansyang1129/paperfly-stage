@@ -119,6 +119,117 @@ public class RotationHysteresisPolicyTest {
     }
 
     @Test
+    public void largeScreenTabletsNeverLockOrientation() {
+        assertFalse(RotationHysteresisPolicy.shouldLockOrientation(true, false, true, false));
+        assertFalse(RotationHysteresisPolicy.shouldLockOrientation(false, false, true, false));
+        assertTrue(RotationHysteresisPolicy.shouldLockOrientation(true, false, true, true));
+        assertFalse(RotationHysteresisPolicy.shouldLockOrientation(true, false, true, true, true));
+        assertFalse(RotationHysteresisPolicy.shouldLockOrientation(false, false, true, true));
+        assertFalse(RotationHysteresisPolicy.shouldLockOrientation(true, true, true, true));
+        assertFalse(RotationHysteresisPolicy.shouldLockOrientation(true, false, false, true));
+    }
+
+    @Test
+    public void zoomedMiniTabletsAndUnfoldedFoldablesStayNonPhoneWhilePhonesStayCompact() {
+        // Y700 Gen 4 (1904x3040, stable 440 dpi = 2.75x): default and zoomed to 540 dpi (3.375x -> 564 dp)
+        assertFalse(RotationHysteresisPolicy.isCompactPhoneDisplay(3040, 1904, 2.75f, 2.75f));
+        assertFalse(RotationHysteresisPolicy.isCompactPhoneDisplay(3040, 1904, 3.375f, 2.75f));
+
+        // Unfolded foldable (2176x2480, stable 420 dpi = 2.625x) zoomed to 3.7x
+        assertFalse(RotationHysteresisPolicy.isCompactPhoneDisplay(2176, 2480, 3.7f, 2.625f));
+        // Folded outer screen (1080x2520)
+        assertTrue(RotationHysteresisPolicy.isCompactPhoneDisplay(1080, 2520, 2.625f, 2.625f));
+
+        // Ordinary phone (1280x2772 @ 520 dpi = 3.25x) and phone at Smallest display size (1080x2400 @ 380 dpi = 2.375x -> 454 dp)
+        assertTrue(RotationHysteresisPolicy.isCompactPhoneDisplay(1280, 2772, 3.25f, 3.25f));
+        assertTrue(RotationHysteresisPolicy.isCompactPhoneDisplay(1080, 2400, 2.375f, 2.75f));
+        // Phone explicitly forced into tablet sw >= 600 dp (280 dpi -> 617 dp) defers to system rotation
+        assertFalse(RotationHysteresisPolicy.isCompactPhoneDisplay(1080, 2400, 1.75f, 2.75f));
+    }
+
+    @Test
+    public void syncGuardProtectsInFlightPhoneRotationAgainstTransientMetricsSkew() {
+        RotationHysteresisPolicy.SyncGuard guard = new RotationHysteresisPolicy.SyncGuard();
+
+        // Initial portrait sync on a natural-portrait phone (1080x2400 @ 2.75x)
+        int initial = guard.sync(
+                RotationHysteresisPolicy.ROTATION_0, 1000L,
+                1080, 2400, 1080, 2400, 2.75f, 2.75f,
+                true, false, true, false);
+        assertEquals(RotationHysteresisPolicy.ROTATION_0, initial);
+        assertTrue(guard.compactPhone);
+        assertFalse(guard.naturalLandscape);
+        assertFalse(guard.letterboxDetected);
+
+        // Sensor switches to ROTATION_90 (landscape)
+        guard.markInFlight(RotationHysteresisPolicy.ROTATION_90, 2000L);
+
+        // Transient callback 50 ms later: maxBounds already landscape (2400x1080), but display.rotation
+        // is still stale ROTATION_0 and curBounds is still stale portrait (1080x2400).
+        int mid = guard.sync(
+                RotationHysteresisPolicy.ROTATION_0, 2050L,
+                2400, 1080, 1080, 2400, 2.75f, 2.75f,
+                true, false, true, true);
+        assertEquals(RotationHysteresisPolicy.ROTATION_90, mid);
+        assertFalse(guard.naturalLandscape);
+        assertFalse(guard.letterboxDetected);
+
+        // Final callback once display.rotation lands on ROTATION_90
+        int landed = guard.sync(
+                RotationHysteresisPolicy.ROTATION_90, 2120L,
+                2400, 1080, 2400, 1080, 2.75f, 2.75f,
+                true, false, true, true);
+        assertEquals(RotationHysteresisPolicy.ROTATION_90, landed);
+        assertFalse(guard.naturalLandscape);
+        assertFalse(guard.letterboxDetected);
+        assertEquals(-1, guard.inFlightTargetRotation);
+    }
+
+    @Test
+    public void syncGuardUnlocksAfterTimeoutLetterboxAndOnFoldableUnfoldMidTransition() {
+        RotationHysteresisPolicy.SyncGuard guard = new RotationHysteresisPolicy.SyncGuard();
+        assertEquals(RotationHysteresisPolicy.ROTATION_0, guard.sync(
+                RotationHysteresisPolicy.ROTATION_0, 1000L,
+                1080, 2400, 1080, 2400, 2.75f, 2.75f,
+                true, false, true, false));
+
+        // If an exotic <600dp display ignores orientation requests and letterboxes after timeout, unlock.
+        guard.markInFlight(RotationHysteresisPolicy.ROTATION_90, 2000L);
+        int afterTimeout = guard.sync(
+                RotationHysteresisPolicy.ROTATION_0, 2650L,
+                2400, 1080, 1080, 2400, 2.75f, 2.75f,
+                true, false, true, true);
+        assertEquals(-1, afterTimeout);
+        assertTrue(guard.letterboxDetected);
+
+        // Unfolding foldable mid-transition resets display state and immediately unlocks.
+        RotationHysteresisPolicy.SyncGuard foldable = new RotationHysteresisPolicy.SyncGuard();
+        assertEquals(RotationHysteresisPolicy.ROTATION_0, foldable.sync(
+                RotationHysteresisPolicy.ROTATION_0, 1000L,
+                1080, 2520, 1080, 2520, 2.625f, 2.625f,
+                true, false, true, false));
+        foldable.markInFlight(RotationHysteresisPolicy.ROTATION_90, 2000L);
+        assertEquals(-1, foldable.sync(
+                RotationHysteresisPolicy.ROTATION_0, 2050L,
+                2176, 2480, 2176, 2480, 2.625f, 2.625f,
+                true, false, true, true));
+        assertFalse(foldable.compactPhone);
+        assertEquals(-1, foldable.inFlightTargetRotation);
+    }
+
+    @Test
+    public void orientationLetterboxGuardCatchesPillarboxWithoutFalseNotchTrigger() {
+        // Y700 Gen 4 portrait pillarbox (1519x1904) inside 3040x1904 landscape display
+        assertTrue(RotationHysteresisPolicy.isOrientationLetterboxed(1519, 1904, 3040, 1904));
+        // 4:3 pillarbox inside 16:9 landscape
+        assertTrue(RotationHysteresisPolicy.isOrientationLetterboxed(1440, 1080, 2400, 1080));
+        // Fullscreen match
+        assertFalse(RotationHysteresisPolicy.isOrientationLetterboxed(3040, 1904, 3040, 1904));
+        // Phone with hidden top cutout band (1080x2290 inside 1080x2400, >95% height, same orientation)
+        assertFalse(RotationHysteresisPolicy.isOrientationLetterboxed(1080, 2290, 1080, 2400));
+    }
+
+    @Test
     public void coverCropEliminatesStretchForMismatchedOrientationSideCards() {
         // Portrait canvas (1228x2138) inside landscape rail slot (320x180):
         // top-aligned vertical crop, final X and Y scales equal.

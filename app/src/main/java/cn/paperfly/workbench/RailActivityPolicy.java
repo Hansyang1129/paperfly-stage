@@ -40,7 +40,7 @@ final class RailActivityPolicy {
         int[] displays(){return displays.clone();}
     }
     private final Set<Integer> paused=new HashSet<>(),pausing=new HashSet<>(),resumeRequired=new HashSet<>();
-    private boolean keepActive=true,interactive;
+    private boolean keepActive=false,interactive;
     private long generation;
     private String signature="";
     boolean keepActive(){return keepActive;}
@@ -96,6 +96,7 @@ final class RailActivityPolicy {
         for(int display:request.displays)pausing.remove(display);
     }
     boolean isPaused(int display){return paused.contains(display);}
+    boolean hasInactive(){return !paused.isEmpty()||!pausing.isEmpty()||!resumeRequired.isEmpty();}
     boolean inactive(int display){return paused.contains(display)||pausing.contains(display)||resumeRequired.contains(display);}
     void invalidate(){generation++;}
     void resumed(int display){if(paused.remove(display)|pausing.remove(display)|resumeRequired.remove(display))generation++;}

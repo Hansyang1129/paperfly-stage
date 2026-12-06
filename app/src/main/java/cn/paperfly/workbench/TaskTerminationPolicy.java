@@ -105,4 +105,34 @@ final class TaskTerminationPolicy {
         }
         return new Plan(new ArrayList<>(removeIds), forceStop, hasOtherTasks);
     }
+
+    static boolean hasPlannedTasksRemaining(int ownedDisplayId, Plan plan, List<OwnedTask> displayTasks) {
+        if (ownedDisplayId <= 0 || plan == null || plan.taskIdsToRemove.isEmpty() || displayTasks == null) {
+            return false;
+        }
+        Set<Integer> plannedRemovalIds = new LinkedHashSet<>(plan.taskIdsToRemove);
+        for (OwnedTask task : displayTasks) {
+            if (task != null && task.displayId == ownedDisplayId && plannedRemovalIds.contains(task.taskId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean needsFallbackHandoff(int ownedDisplayId, Plan plan, int removedTasks,
+                                        boolean forceStopped, List<OwnedTask> remainingDisplayTasks) {
+        if (ownedDisplayId <= 0 || plan == null) return false;
+        if (remainingDisplayTasks == null) return true;
+        Set<Integer> plannedRemovalIds = new LinkedHashSet<>(plan.taskIdsToRemove);
+        boolean hasLingeringTargetTask = false;
+        for (OwnedTask task : remainingDisplayTasks) {
+            if (task == null || task.displayId != ownedDisplayId || task.taskId < 0) continue;
+            if (!plannedRemovalIds.contains(task.taskId)) {
+                return true;
+            }
+            hasLingeringTargetTask = true;
+        }
+        if (!hasLingeringTargetTask) return false;
+        return removedTasks <= 0 && !forceStopped;
+    }
 }

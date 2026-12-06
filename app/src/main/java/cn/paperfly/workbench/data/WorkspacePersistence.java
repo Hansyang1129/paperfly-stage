@@ -14,10 +14,15 @@ import java.util.function.Consumer;
 
 /** One storage queue per app process. Never shares the input/rendering or PSS sampling queue. */
 public final class WorkspacePersistence {
+    private static final long SAVE_DEBOUNCE_MS = 350L;
     private static WorkspacePersistence instance;
     private final ExecutorService storage = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final WorkspaceRepository repository;
+    private final Object pendingLock = new Object();
+    private WorkspaceDefinition pendingCurrent;
+    private Consumer<String> pendingCurrentFailed;
+    private final Runnable flushCurrentTask = this::flushCurrent;
 
     private WorkspacePersistence(Context context) { repository = new WorkspaceRepository(new AndroidWorkspaceStorage(context)); }
 
@@ -27,6 +32,7 @@ public final class WorkspacePersistence {
     }
 
     public void loadCurrent(Consumer<WorkspaceDefinition> loaded, Consumer<String> failed) {
+        flushCurrent();
         storage.execute(() -> {
             try {
                 WorkspaceDefinition current = repository.load().current;
@@ -36,13 +42,36 @@ public final class WorkspacePersistence {
     }
 
     public void saveCurrent(WorkspaceDefinition current, Consumer<String> failed) {
+        synchronized (pendingLock) {
+            pendingCurrent = current;
+            pendingCurrentFailed = failed;
+        }
+        main.removeCallbacks(flushCurrentTask);
+        main.postDelayed(flushCurrentTask, SAVE_DEBOUNCE_MS);
+    }
+
+    public void flushCurrent() {
+        main.removeCallbacks(flushCurrentTask);
+        WorkspaceDefinition current;
+        Consumer<String> failed;
+        synchronized (pendingLock) {
+            current = pendingCurrent;
+            failed = pendingCurrentFailed;
+            pendingCurrent = null;
+            pendingCurrentFailed = null;
+        }
+        if (current == null) return;
         storage.execute(() -> {
             try { repository.saveCurrent(current); }
-            catch (IOException error) { main.post(() -> failed.accept(error.getMessage())); }
+            catch (IOException error) {
+                if (failed != null) main.post(() -> failed.accept(error.getMessage()));
+            }
         });
     }
+
     private interface Operation<T>{T run()throws IOException;}
     private <T> void submit(Operation<T> operation,Consumer<T> done,Consumer<String> failed){
+        flushCurrent();
         storage.execute(()->{try{T value=operation.run();main.post(()->done.accept(value));}
             catch(IOException e){main.post(()->failed.accept(e.getMessage()));}});
     }
