@@ -2,6 +2,8 @@
 
 # 纸飞工作台 · PaperFly Stage
 
+<p><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README_EN.md">English</a></p>
+
 **为 Android 平板与手机打造的实时多应用工作台**
 
 把正在用的应用留在侧栏或顶部卡片栏，随时一眼看清实时画面；轻点即切主窗口，拖入主区即成分屏，常用组合一键唤醒。
