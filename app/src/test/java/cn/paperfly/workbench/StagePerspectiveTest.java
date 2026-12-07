@@ -60,7 +60,7 @@ public class StagePerspectiveTest {
         for(boolean portrait:new boolean[]{false,true})for(boolean full:new boolean[]{false,true}) {
             StageLayout layout=new StageLayout(portrait?1904:3040,portrait?2900:1764,2.75f,full,5,WorkspaceStyle.DEFAULT);
             for(int slot=1;slot<=5;slot++) {
-                StageLayout.Bounds b=layout.target(slot,slot==5?layout.clampOffset(Float.MAX_VALUE):0);
+                StageLayout.Bounds b=layout.target(slot,slot==5?RailLayout.maxOffset(layout.railEntries(),layout.railItem(),layout.railViewport()):0);
                 StageLayout.CardPose p=new StageLayout.CardPose();p.set(b.left,b.top,b.width()/1920,1920,28,layout.perspectiveHorizon());
                 for(float x:new float[]{0,1920})for(float y:new float[]{0,b.height()*1920/b.width()}) {
                     float[] corner=point(p,x,y);

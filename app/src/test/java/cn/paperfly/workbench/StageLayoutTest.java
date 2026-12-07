@@ -146,7 +146,7 @@ public class StageLayoutTest {
     @Test public void lastAddCardIsReachableWithZeroOneOrManyAppsInEitherMode() {
         for(boolean portrait:new boolean[]{false,true})for(boolean full:new boolean[]{false,true})for(int count:new int[]{0,1,9,24}) {
             StageLayout layout=scene(portrait,full,count);
-            StageLayout.Bounds add=layout.target(Math.max(1,count),layout.clampOffset(Float.MAX_VALUE));
+            StageLayout.Bounds add=layout.target(Math.max(1,count),RailLayout.maxOffset(layout.railEntries(),layout.railItem(),layout.railViewport()));
             assertTrue(add.top>=layout.railTop()-1);assertTrue(add.bottom<=layout.railBottom()+1);assertTrue(add.right>add.left);
             assertEquals(Math.max(1,count),layout.railEntries());
         }
@@ -156,7 +156,7 @@ public class StageLayoutTest {
         StageLayout layout=scene(false,false,9);StageLayout.Bounds before=layout.target(0,0),after=layout.target(0,500);
         assertEquals(before.left,after.left,0);assertEquals(before.top,after.top,0);
         assertEquals(500,layout.target(1,0).top-layout.target(1,500).top,.001);
-        assertEquals(0,layout.clampOffset(-20),0);
+        assertEquals(-20,layout.clampOffset(-20),.001f);
     }
 
     @Test public void styleChangesPlacementAndCanvasUsingTheSameRailPolicy() {
@@ -187,7 +187,7 @@ public class StageLayoutTest {
                 assertTrue(card.top>=bottom);assertTrue(card.bottom<=layout.railBottom());
                 assertTrue(card.width()>60);assertTrue(card.height()>60);bottom=card.bottom;
             }
-            StageLayout.Bounds add=layout.target(5,layout.clampOffset(Float.MAX_VALUE));
+            StageLayout.Bounds add=layout.target(5,RailLayout.maxOffset(layout.railEntries(),layout.railItem(),layout.railViewport()));
             assertTrue(add.top>=layout.railTop());assertTrue(add.bottom<=layout.railBottom());
         }
     }
@@ -421,7 +421,7 @@ public class StageLayoutTest {
             assertEquals(Math.round(StageLayout.TOP_RAIL_DOCK_GAP_DP*density),
                     (height-Math.round(StageLayout.DOCK_INSET_DP*density))-shownDockMain.bottom,1f);
 
-            StageLayout.Bounds add=normal.target(5,normal.clampOffset(Float.MAX_VALUE));
+            StageLayout.Bounds add=normal.target(5,RailLayout.maxOffset(normal.railEntries(),normal.railItem(),normal.railViewport()));
             assertTrue(add.top>=normal.railTop()-1);
             assertTrue(add.bottom<=normal.railBottom()+1);
 

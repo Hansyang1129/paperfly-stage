@@ -213,7 +213,13 @@ final class StageLayout {
         float height=Math.max(1f,Math.min(available/ratio,slot));
         return style.cardMode==WorkspaceStyle.CARDS_COMPACT?Math.max(1,height*.82f):height;
     }
-    float clampOffset(float offset) { return RailLayout.clamp(offset, railEntries(), railItem(), railViewport()); }
+    /** Side rails may be pushed past their content so a blank third can sit above or below the stack. */
+    float railSlack() {
+        return topRail() || railHidden() ? 0f : RailLayout.slack(railViewport());
+    }
+    float clampOffset(float offset) {
+        return RailLayout.clamp(offset, railEntries(), railItem(), railViewport(), railSlack());
+    }
     boolean railScrollable() { return RailLayout.maxOffset(railEntries(), railItem(), railViewport()) > 0.5f; }
 
     Bounds member(Bounds card, int index, int count, float firstWeight, int axis) {
@@ -315,7 +321,7 @@ final class StageLayout {
         }
         float ratio=sideRailCardRatio();
         float item=railItem(),h=railCardHeight(),w=style.cardMode==WorkspaceStyle.CARDS_ICONS?h:h*ratio,x=style.railHidden?-w:(rail+gap-w)/2;
-        float y = top + RailLayout.itemTop(slot - 1, railEntries(), item, ah, railOffset)+railGap()/2;
+        float y = top + RailLayout.itemTop(slot - 1, railEntries(), item, ah, railOffset, railSlack())+railGap()/2;
         return new Bounds(x, y, x + w, y + h);
     }
 
