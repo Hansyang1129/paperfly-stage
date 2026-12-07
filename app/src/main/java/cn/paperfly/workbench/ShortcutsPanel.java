@@ -18,12 +18,13 @@ final class ShortcutsPanel {
         LinearLayout box = dialog.body;
 
         dialog.switchRow(WorkbenchIcon.Kind.SHORTCUT, "多指手势",
-                "四指或五指横滑切窗、捏合回桌面", gesturesEnabled, toggleGestures);
+                "四指或五指横滑切窗、捏合回桌面；三指横滑切换侧栏位置", gesturesEnabled, toggleGestures);
 
         WorkbenchUi.section(box, "触控手势");
         LinearLayout gestures = groupBox(c);
         gestureRow(c, gestures, "四指 / 五指横滑", "切换相邻应用窗口", true);
         gestureRow(c, gestures, "四指 / 五指捏合", "返回系统桌面", true);
+        gestureRow(c, gestures, "三指在侧栏上左右横滑", "侧栏在左 / 右之间切换", true);
         gestureRow(c, gestures, "Dock 上滑 / 长按拖出", "拖拽分屏或替换指定格位", true);
         gestureRow(c, gestures, "双击分屏分隔条", "恢复 50% 等分比例", false);
         box.addView(gestures);

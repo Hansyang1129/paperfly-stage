@@ -64,5 +64,11 @@ public final class WorkspaceStyle {
                 backgroundUri, aspectRatio, wallpaperBackground, topRailInPhonePortrait, value);
     }
 
+    public WorkspaceStyle withRailRight(boolean value) {
+        return railRight == value ? this : new WorkspaceStyle(backgroundStart, backgroundMiddle, backgroundEnd,
+                portraitRailDp, landscapeRailDp, maxRailFraction, value, cardMode, primaryScale,
+                backgroundUri, aspectRatio, wallpaperBackground, topRailInPhonePortrait, railHidden);
+    }
+
     public int[] backgroundColors() { return new int[]{backgroundStart, backgroundMiddle, backgroundEnd}; }
 }

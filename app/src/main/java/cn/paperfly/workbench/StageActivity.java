@@ -434,7 +434,7 @@ public final class StageActivity extends Activity {
         dock.setOnTouchListener((v,e)->{if(!parallelMode())dockVisibility.interact();return false;});
         touchGestures=new StageTouchGestures(getResources().getDisplayMetrics().density,()->!touchGesturesEnabled||ending||paused||externalPicker||dockPopover.isShowing()||activeDialog!=null&&activeDialog.isShowing(),()->{for(AppWindow w:windows)w.cancelTouch();},command->{
             if(command==MultitouchGesture.NEXT)cycleWindow(false);else if(command==MultitouchGesture.PREVIOUS)cycleWindow(true);else if(command==MultitouchGesture.HOME)moveTaskToBack(true);
-        });
+        },this::railSideHit,direction->setRailSide(direction==RailSideGesture.TO_RIGHT));
         packageEvents=new PackageEvents(this,this::packageChanged);StageValidation.attach(this);ParityValidation.attach(this);TabletValidation.attach(this);SplitValidation.attach(this);DockValidation.attach(this);WindowCloseValidation.attach(this);RailMergeValidation.attach(this);
     }
     private void onSceneBoundsSettled(){
@@ -2044,6 +2044,19 @@ public final class StageActivity extends Activity {
     }
     private static double clampVelocity(float velocity,float limit){
         return Math.max(-limit,Math.min(limit,velocity));
+    }
+    /** Three-finger pushes are only claimed when they start over the side rail. */
+    private boolean railSideHit(float rawX,float rawY){
+        if(ending||parallelMode()||railHidden()||topRail())return false;
+        int[] origin=new int[2];scene.getLocationOnScreen(origin);
+        float x=rawX-origin[0],y=rawY-origin[1];
+        boolean insideX=style.railRight?x>=scene.getWidth()-railWidth()-dp(8):x<=railWidth()+dp(8);
+        return insideX&&y>=railTop()&&y<=railBottom();
+    }
+    private void setRailSide(boolean right){
+        if(ending||style.railRight==right)return;
+        applyStyle(style.withRailRight(right),false);
+        scene.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
     }
     private boolean handleRailTouch(AppWindow window,MotionEvent event){
         return handleRailTouch(window,event,false);
@@ -4034,12 +4047,15 @@ public final class StageActivity extends Activity {
         applyStyle(style.withRailHidden(hidden));
     }
     private void applyStyle(WorkspaceStyle value){
+        applyStyle(value,true);
+    }
+    private void applyStyle(WorkspaceStyle value,boolean animate){
         boolean railVisibilityChanged=style.railHidden!=value.railHidden;
         boolean newlyHidden=!style.railHidden&&value.railHidden;
         if(railVisibilityChanged)cancelPresentationTouches();
         style=value;draft.style(value);background.apply(this,backdropHost,style);layoutDirty=true;
         applyingStyleLayout=true;
-        try{relayout(true);}finally{applyingStyleLayout=false;}
+        try{relayout(animate);}finally{applyingStyleLayout=false;}
         saveState();
         if(newlyHidden&&!parallelMode())notice("已隐藏侧栏，轻点顶部「···」打开菜单");
     }
