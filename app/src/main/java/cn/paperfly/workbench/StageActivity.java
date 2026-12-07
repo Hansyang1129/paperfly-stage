@@ -155,8 +155,9 @@ public final class StageActivity extends Activity {
     private final DockAutoHide dockVisibility=new DockAutoHide(this::dockVisibilityChanged);
     private View dockReveal;
 
-    private boolean dockShown=true,railDragArmed,railDragDirect,dockDragging;
-    private final Runnable armRailDrag=()->{if(this.trackingRail&&this.touchedSide!=null&&this.railGesture.tap()){beginRailDrag(false);notice("拖到主区域加入当前组");}};
+    private boolean dockShown=true,railDragArmed,railDragDirect,dockDragging,railReordering;
+    private int railReorderSlot=-1;
+    private final Runnable armRailDrag=()->{if(this.trackingRail&&this.touchedSide!=null&&this.railGesture.tap()){beginRailDrag(false);notice(railReorderEnabled()?"上下拖动调整顺序 · 横向拖入主区域合并":"拖到主区域加入当前组");}};
     private AppWindow movingWindow;
     private WindowPlacement dragOriginal;
     private float dragX,dragY;
@@ -1975,6 +1976,7 @@ public final class StageActivity extends Activity {
     private void beginRailDrag(boolean direct){
         if(!trackingRail||touchedSide==null||railDragArmed)return;
         railDragArmed=true;railDragDirect=direct;main.removeCallbacks(armRailDrag);
+        railReorderSlot=railReorderEnabled()?slots.slotOf(touchedSide.id):-1;
         for(AppWindow member:cardMembers(touchedSide))member.railDragging=true;
         touchedSide.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
     }
@@ -2045,6 +2047,30 @@ public final class StageActivity extends Activity {
     private static double clampVelocity(float velocity,float limit){
         return Math.max(-limit,Math.min(limit,velocity));
     }
+    /** Side rails in every card style: a long press followed by a vertical drag reorders the stack. */
+    private boolean railReorderEnabled(){
+        return !topRail()&&!railHidden()&&!parallelMode();
+    }
+    private void reorderRailCard(AppWindow window,float dy){
+        float unit=layout().railItem();
+        if(unit<=0f||railReorderSlot<=0){applyFrame();return;}
+        railReordering=true;
+        int last=Math.max(1,slots.size()-1);
+        int target=Math.max(1,Math.min(last,Math.round(railReorderSlot+dy/unit)));
+        int current=slots.slotOf(window.id);
+        boolean moved=false;
+        while(current>0&&current!=target){
+            int next=current+(target>current?1:-1);
+            if(!slots.moveToSlot(window.id,next))break;
+            current=next;moved=true;
+        }
+        // Keep the dragged icon under the finger while the rest of the stack holds its slots.
+        for(AppWindow member:cardMembers(window))member.sweepY.snap(dy-(current-railReorderSlot)*unit);
+        if(moved){
+            window.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            arrange(false);
+        }else applyFrame();
+    }
     private boolean handleRailTouch(AppWindow window,MotionEvent event){
         return handleRailTouch(window,event,false);
     }
@@ -2058,7 +2084,7 @@ public final class StageActivity extends Activity {
             float localX=event.getRawX()-railOrigin[0],localY=event.getRawY()-railOrigin[1];
             if(localY<railTop()||localY>railBottom())return false;
             if(topRailMode&&(localX<railLeft()||localX>railRight()))return false;
-            touchedSide=window;touchedAddCard=adding;trackingRail=true;gestureOffset=railOffset;railDismissHapticTriggered=false;
+            touchedSide=window;touchedAddCard=adding;trackingRail=true;gestureOffset=railOffset;railDismissHapticTriggered=false;railReordering=false;railReorderSlot=-1;
             StageLayout.Bounds cardBounds=window==null?null:target(slots.slotOf(window.id));
             gestureWidth=cardBounds==null?0:cardBounds.width();
             gestureHeight=cardBounds==null?0:cardBounds.height();
@@ -2085,6 +2111,9 @@ public final class StageActivity extends Activity {
         boolean towardMain=topRailMode?railGesture.towardMainTopRail():railGesture.towardMain(style.railRight);
         if(action==MotionEvent.ACTION_MOVE&&!railDragArmed&&touchedSide!=null&&towardMain)beginRailDrag(true);
         if(action==MotionEvent.ACTION_MOVE){
+            if(railDragArmed&&touchedSide!=null&&railReorderSlot>0&&!topRailMode&&railGesture.axis==RailGesture.VERTICAL){
+                reorderRailCard(touchedSide,railGesture.dy);return true;
+            }
             if(railDragArmed&&touchedSide!=null){
                 float progress=topRailMode?railGesture.mergeProgressTopRail(layout().railHeight()):railGesture.mergeProgress(railWidth(),style.railRight);
                 for(AppWindow member:cardMembers(touchedSide)){
@@ -2120,7 +2149,12 @@ public final class StageActivity extends Activity {
             railDismissHapticTriggered=false;
             float flingVelocity=dp(260);
             if(railDragArmed){
-                AppWindow dragged=touchedSide;boolean direct=railDragDirect;railDragArmed=false;railDragDirect=false;trackingRail=false;touchedSide=null;touchedAddCard=false;
+                AppWindow dragged=touchedSide;boolean direct=railDragDirect;boolean reordered=railReordering;
+                railDragArmed=false;railDragDirect=false;railReordering=false;railReorderSlot=-1;trackingRail=false;touchedSide=null;touchedAddCard=false;
+                if(reordered){
+                    if(dragged!=null)for(AppWindow member:cardMembers(dragged))member.sweepY.target(0);
+                    arrange(true);changed();return true;
+                }
                 if(dragged!=null){
                     List<AppWindow> members=cardMembers(dragged);scene.getLocationOnScreen(railOrigin);
                     float x=event.getRawX()-railOrigin[0],y=event.getRawY()-railOrigin[1];

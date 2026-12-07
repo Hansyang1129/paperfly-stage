@@ -53,6 +53,18 @@ final class CardSession {
         List<WorkspaceCard> cards=new ArrayList<>(draft.snapshot().cards);int from=cards.indexOf(card),to=from+delta;
         if(from<=0||to<=0||to>=cards.size())return false;Collections.swap(cards,from,to);draft.replace(draft.snapshot().withCards(cards));return true;
     }
+    /** Rail drag reorder: place a side card at the given active slot, never touching the primary card. */
+    boolean moveToSlot(int id,int targetSlot){
+        WorkspaceCard card=card(id);if(card==null)return false;
+        List<WorkspaceCard> activeCards=active();int from=activeCards.indexOf(card);
+        if(from<=0||targetSlot<=0||targetSlot>=activeCards.size()||targetSlot==from)return false;
+        WorkspaceCard target=activeCards.get(targetSlot);
+        List<WorkspaceCard> cards=new ArrayList<>(draft.snapshot().cards);
+        int fromIndex=cards.indexOf(card),toIndex=cards.indexOf(target);
+        if(fromIndex<0||toIndex<0)return false;
+        cards.remove(fromIndex);cards.add(toIndex,card);
+        draft.replace(draft.snapshot().withCards(cards));return true;
+    }
     void mergeIntoPrimary(int id){
         WorkspaceCard other=card(id),main=card(primary());if(other==null||main==null||other.id.equals(main.id))return;
         List<AppTarget> apps=new ArrayList<>(main.apps);apps.addAll(other.apps);
