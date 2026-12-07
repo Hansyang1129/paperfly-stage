@@ -319,12 +319,24 @@ final class DockDragOverlay extends FrameLayout {
         }
     }
 
+    private String cachedPillInput;
+    private float cachedPillMaxWidth = -1f;
+    private String cachedPillText = "";
+    private float cachedPillTextWidth;
+
     private void drawPillBadge(Canvas canvas, String text, float cx, float cy, float maxWidth, float alpha) {
         float h = dp(34);
         float pad = dp(16);
-        String ellipsized = TextUtils.ellipsize(text, badgeTextPaint, Math.max(dp(40), maxWidth - pad * 2),
-                TextUtils.TruncateAt.END).toString();
-        float w = Math.min(maxWidth, badgeTextPaint.measureText(ellipsized) + pad * 2);
+        float textLimit = Math.max(dp(40), maxWidth - pad * 2);
+        if (!text.equals(cachedPillInput) || Math.abs(cachedPillMaxWidth - textLimit) > 0.5f) {
+            cachedPillInput = text;
+            cachedPillMaxWidth = textLimit;
+            cachedPillText = TextUtils.ellipsize(text, badgeTextPaint, textLimit,
+                    TextUtils.TruncateAt.END).toString();
+            cachedPillTextWidth = badgeTextPaint.measureText(cachedPillText);
+        }
+        String ellipsized = cachedPillText;
+        float w = Math.min(maxWidth, cachedPillTextWidth + pad * 2);
         float left = cx - w / 2f, top = cy - h / 2f;
         float r = h / 2f;
         badgeBgPaint.setAlpha(Math.round(0xe8 * alpha));

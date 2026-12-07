@@ -771,6 +771,32 @@ public class WorkspaceRepositoryTest {
         assertThrows(IOException.class, () -> new WorkspaceRepository(disk).load());
     }
 
+    @Test public void schema20MigratesPowerOverlayToDisabledAndPersistsChanges() throws Exception {
+        String encoded = codec.encode(codec.migrateLegacy("[]"));
+        JSONObject schema20 = cn.paperfly.workbench.LegacyWorkspaceFixture.downgrade(new JSONObject(encoded), 20);
+        assertFalse(schema20.getJSONObject("menuPreferences").has("powerOverlay"));
+        Disk disk = new Disk();
+        disk.document = schema20.toString();
+        WorkspaceRepository repo = new WorkspaceRepository(disk);
+        WorkspaceLibrary migrated = repo.load();
+        assertFalse(migrated.menuPreferences.powerOverlay);
+        assertEquals(WorkspaceCodec.SCHEMA_VERSION, new JSONObject(disk.document).getInt("schemaVersion"));
+
+        repo.setMenuPreferences(migrated.menuPreferences.withPowerOverlay(true));
+        WorkspaceLibrary persisted = new WorkspaceRepository(disk).load();
+        assertTrue(persisted.menuPreferences.powerOverlay);
+
+        JSONObject missingField = new JSONObject(disk.document);
+        missingField.getJSONObject("menuPreferences").remove("powerOverlay");
+        disk.document = missingField.toString();
+        assertThrows(IOException.class, () -> new WorkspaceRepository(disk).load());
+
+        JSONObject wrongType = new JSONObject(encoded);
+        wrongType.getJSONObject("menuPreferences").put("powerOverlay", "yes");
+        disk.document = wrongType.toString();
+        assertThrows(IOException.class, () -> new WorkspaceRepository(disk).load());
+    }
+
     private WorkspaceStyle withCardMode(WorkspaceStyle value,int mode){
         return new WorkspaceStyle(value.backgroundStart,value.backgroundMiddle,value.backgroundEnd,value.portraitRailDp,value.landscapeRailDp,
                 value.maxRailFraction,value.railRight,mode,value.primaryScale,value.backgroundUri,value.aspectRatio,value.wallpaperBackground);

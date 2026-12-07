@@ -71,13 +71,19 @@ final class LivePower {
         } catch (Exception | LinkageError ignored) {}
     }
     void focus(int display){
+        boolean sleeping;
+        try {
+            sleeping = off.test(display);
+        } catch (Exception | LinkageError ignored) {
+            return;
+        }
         long now = clock.getAsLong();
-        if (minIntervalMs > 0L) {
+        if (!sleeping && minIntervalMs > 0L) {
             Long previous = lastActivityMs.get(display);
             if (previous != null && now - previous >= 0L && now - previous < minIntervalMs) return;
         }
         try {
-            if (off.test(display)) backend.wake(display);
+            if (sleeping) backend.wake(display);
             backend.activity(display);
             if (minIntervalMs > 0L) lastActivityMs.put(display, now);
         } catch (Exception | LinkageError ignored) {}

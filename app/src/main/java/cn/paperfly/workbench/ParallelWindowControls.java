@@ -162,26 +162,37 @@ final class ParallelWindowControls extends FrameLayout {
 
     private void layoutControls() {
         boolean visibleRoot = layout != null && (show || picking || dragging);
-        setVisibility(visibleRoot ? VISIBLE : GONE);
-        pickHeader.setVisibility(picking && layout != null ? VISIBLE : GONE);
+        int rootVisibility = visibleRoot ? VISIBLE : GONE;
+        boolean rootChanged = getVisibility() != rootVisibility;
+        if (rootChanged) setVisibility(rootVisibility);
+        int pickHeaderVis = picking && layout != null ? VISIBLE : GONE;
+        if (pickHeader.getVisibility() != pickHeaderVis) { pickHeader.setVisibility(pickHeaderVis); rootChanged = true; }
         int barW = dp(56), topMargin = dp(1);
         for (int index = 0; index < ParallelSession.MAX_VISIBLE; index++) {
             boolean hasTile = layout != null && index < layout.tileCount() && index < cardIds.size();
             boolean showBar = show && !picking && !dragging && hasTile;
             boolean showPick = picking && hasTile;
             GrabberBar bar = grabbers[index];
-            bar.setVisibility(showBar || bar.activeDrag ? VISIBLE : GONE);
-            bar.setAlpha(bar.activeDrag ? 0f : 1f);
+            int barVis = showBar || bar.activeDrag ? VISIBLE : GONE;
+            if (bar.getVisibility() != barVis) { bar.setVisibility(barVis); rootChanged = true; }
+            float barAlpha = bar.activeDrag ? 0f : 1f;
+            if (bar.getAlpha() != barAlpha) { bar.setAlpha(barAlpha); rootChanged = true; }
             FrameLayout target = slotTargets[index];
-            target.setVisibility(showPick ? VISIBLE : GONE);
+            int targetVis = showPick ? VISIBLE : GONE;
+            if (target.getVisibility() != targetVis) { target.setVisibility(targetVis); rootChanged = true; }
             if (!hasTile) continue;
             StageLayout.Bounds tile = layout.tile(index);
             String name = index < names.size() ? names.get(index) : "该格位";
             if (showBar) {
-                bar.setTranslationX(tile.left + (tile.width() - barW) / 2f);
-                bar.setTranslationY(tile.top + topMargin);
-                bar.setContentDescription("操作或拖动 " + name);
-                bar.setTooltipText("轻点操作 · 拖动交换位置");
+                float bx = tile.left + (tile.width() - barW) / 2f;
+                float by = tile.top + topMargin;
+                if (Math.abs(bar.getTranslationX() - bx) > 0.25f) { bar.setTranslationX(bx); rootChanged = true; }
+                if (Math.abs(bar.getTranslationY() - by) > 0.25f) { bar.setTranslationY(by); rootChanged = true; }
+                CharSequence expectedDesc = "操作或拖动 " + name;
+                if (!expectedDesc.equals(bar.getContentDescription())) {
+                    bar.setContentDescription(expectedDesc);
+                    bar.setTooltipText("轻点操作 · 拖动交换位置");
+                }
             }
             if (showPick) {
                 LayoutParams lp = (LayoutParams) target.getLayoutParams();
@@ -190,14 +201,19 @@ final class ParallelWindowControls extends FrameLayout {
                     lp.width = w;
                     lp.height = h;
                     target.setLayoutParams(lp);
+                    rootChanged = true;
                 }
-                target.setTranslationX(tile.left);
-                target.setTranslationY(tile.top);
-                slotBadges[index].setText("替换 " + name);
-                target.setContentDescription("替换 " + name);
+                if (Math.abs(target.getTranslationX() - tile.left) > 0.25f) { target.setTranslationX(tile.left); rootChanged = true; }
+                if (Math.abs(target.getTranslationY() - tile.top) > 0.25f) { target.setTranslationY(tile.top); rootChanged = true; }
+                String replaceLabel = "替换 " + name;
+                if (!replaceLabel.contentEquals(slotBadges[index].getText())) {
+                    slotBadges[index].setText(replaceLabel);
+                    target.setContentDescription(replaceLabel);
+                    rootChanged = true;
+                }
             }
         }
-        invalidate();
+        if (rootChanged) invalidate();
     }
 
     boolean hitsAction(float x, float y) {

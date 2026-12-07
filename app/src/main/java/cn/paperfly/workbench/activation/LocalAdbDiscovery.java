@@ -28,17 +28,26 @@ final class LocalAdbDiscovery {
     private final Map<String,Tracked> tracked=new HashMap<>();
     private final ArrayDeque<Tracked> queue=new ArrayDeque<>();
     private final AdbEndpointCatalog catalog=new AdbEndpointCatalog();
-    private boolean active,resolving;
+    private boolean active,resolving,refreshScheduled;
     private int generation;
     private final Runnable refresh=new Runnable(){public void run(){
+        refreshScheduled=false;
         if(!active)return;
-        for(Tracked item:tracked.values())if(item.unregister==null)enqueue(item);
-        main.postDelayed(this,2000);
+        boolean hasFallback=false;
+        for(Tracked item:tracked.values()){
+            if(item.unregister==null){hasFallback=true;enqueue(item);}
+        }
+        if(hasFallback||Build.VERSION.SDK_INT<34)scheduleRefresh();
     }};
+    private void scheduleRefresh(){
+        if(!active||refreshScheduled)return;
+        refreshScheduled=true;
+        main.postDelayed(refresh,2000);
+    }
     LocalAdbDiscovery(Context context,Listener listener,ActivationDiagnostics trace){manager=context.getSystemService(NsdManager.class);this.listener=listener;this.trace=trace;diagnostics=context.getSharedPreferences("wireless_activation",Context.MODE_PRIVATE);}
-    void start(){if(active)return;active=true;generation++;trace.record("discovery start "+generation);observations.clear();discover("_adb-tls-pairing._tcp.");discover("_adb-tls-connect._tcp.");main.postDelayed(refresh,2000);}
+    void start(){if(active)return;active=true;generation++;trace.record("discovery start "+generation);observations.clear();discover("_adb-tls-pairing._tcp.");discover("_adb-tls-connect._tcp.");if(Build.VERSION.SDK_INT<34)scheduleRefresh();}
     void stop(){
-        if(!active)return;active=false;generation++;trace.record("discovery stop "+generation);main.removeCallbacks(refresh);
+        if(!active)return;active=false;generation++;trace.record("discovery stop "+generation);main.removeCallbacks(refresh);refreshScheduled=false;
         for(NsdManager.DiscoveryListener discovery:discoveries)try{manager.stopServiceDiscovery(discovery);}catch(RuntimeException ignored){}
         for(Tracked item:tracked.values())unregister(item);
         discoveries.clear();tracked.clear();queue.clear();catalog.clear();resolving=false;publish();
@@ -71,14 +80,14 @@ final class LocalAdbDiscovery {
     @android.annotation.TargetApi(34)
     private void monitor(Tracked item){
         NsdManager.ServiceInfoCallback callback=new NsdManager.ServiceInfoCallback(){
-            public void onServiceInfoCallbackRegistrationFailed(int code){trace.record("monitor failed code="+code);if(valid(item)){item.unregister=null;enqueue(item);}}
+            public void onServiceInfoCallbackRegistrationFailed(int code){trace.record("monitor failed code="+code);if(valid(item)){item.unregister=null;enqueue(item);scheduleRefresh();}}
             public void onServiceUpdated(NsdServiceInfo info){if(valid(item))updated(item,info);}
             public void onServiceLost(){if(valid(item)){trace.record("monitor lost "+ActivationDiagnostics.fingerprint(item.info.getServiceName()));catalog.update(item.key,item.token,0,false);publish();}}
             public void onServiceInfoCallbackUnregistered(){}
         };
         item.unregister=()->manager.unregisterServiceInfoCallback(callback);
         try{manager.registerServiceInfoCallback(item.info,command->main.post(command),callback);}
-        catch(RuntimeException error){item.unregister=null;enqueue(item);}
+        catch(RuntimeException error){item.unregister=null;enqueue(item);scheduleRefresh();}
     }
     private void unregister(Tracked item){if(item.unregister!=null)try{item.unregister.run();}catch(RuntimeException ignored){}}
     private boolean valid(Tracked item){return active&&tracked.get(item.key)==item;}

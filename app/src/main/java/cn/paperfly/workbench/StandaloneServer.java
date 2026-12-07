@@ -56,6 +56,7 @@ public final class StandaloneServer {
         int deliveredPid = -1;
         StandaloneWatchPolicy policy = new StandaloneWatchPolicy();
         java.lang.reflect.Method getPidsMethod = null;
+        android.os.PowerManager powerManager = context.getSystemService(android.os.PowerManager.class);
         while (true) {
             if (request != null && SystemClock.elapsedRealtime() >= rootDeadline) System.exit(0);
             long delayMs;
@@ -98,7 +99,11 @@ public final class StandaloneServer {
                         System.exit(0);
                     }
                 }
-                delayMs = policy.onSuccess(pid >= 0 && pid == deliveredPid);
+                boolean interactive = true;
+                if (powerManager != null) {
+                    try { interactive = powerManager.isInteractive(); } catch (RuntimeException ignored) {}
+                }
+                delayMs = policy.onSuccess(pid >= 0 && pid == deliveredPid, interactive);
             } catch (PackageManager.NameNotFoundException removed) {
                 System.exit(0);
                 return;

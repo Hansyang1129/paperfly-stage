@@ -173,6 +173,7 @@ final class ParallelDividers extends FrameLayout {
         private long lastTapMs;
         private ValueAnimator highlight;
         private int percentage = -1;
+        private float lastGutterL, lastGutterT, lastGutterR, lastGutterB;
 
         Handle(Context context, Axis axis, String label) {
             super(context);
@@ -195,18 +196,26 @@ final class ParallelDividers extends FrameLayout {
             int width = (int) Math.ceil(hit.width()), height = (int) Math.ceil(hit.height());
             float x = hit.left, y = hit.top;
             StageLayout.Bounds draw = layout.divider(axis);
-            gutter.set(draw.left - x, draw.top - y, draw.right - x, draw.bottom - y);
+            float gl = draw.left - x, gt = draw.top - y, gr = draw.right - x, gb = draw.bottom - y;
+            gutter.set(gl, gt, gr, gb);
             center = column ? x + gutter.centerX() : y + gutter.centerY();
+            boolean changed = getVisibility() != VISIBLE
+                    || Math.abs(lastGutterL - gl) > 0.25f || Math.abs(lastGutterT - gt) > 0.25f
+                    || Math.abs(lastGutterR - gr) > 0.25f || Math.abs(lastGutterB - gb) > 0.25f;
             LayoutParams params = (LayoutParams) getLayoutParams();
             if (params.width != width || params.height != height) {
                 params.width = width;
                 params.height = height;
                 setLayoutParams(params);
+                changed = true;
             }
-            setTranslationX(x);
-            setTranslationY(y);
-            setVisibility(VISIBLE);
-            invalidate();
+            if (Math.abs(getTranslationX() - x) > 0.25f) { setTranslationX(x); changed = true; }
+            if (Math.abs(getTranslationY() - y) > 0.25f) { setTranslationY(y); changed = true; }
+            if (getVisibility() != VISIBLE) setVisibility(VISIBLE);
+            if (changed) {
+                lastGutterL = gl; lastGutterT = gt; lastGutterR = gr; lastGutterB = gb;
+                invalidate();
+            }
             int nextPercentage = Math.round(ParallelLayout.clampFraction(fraction) * 100);
             if (percentage != nextPercentage) {
                 percentage = nextPercentage;

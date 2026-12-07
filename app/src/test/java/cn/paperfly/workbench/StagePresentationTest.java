@@ -111,6 +111,22 @@ public class StagePresentationTest {
         assertFalse(StagePresentation.shouldPrepareBackgroundHandoff(false, true, false, false, false, true));
     }
 
+    @Test public void screenOffPausesInPlaceWithoutTaskMigrationAndExternalPickerSkipsBoth() {
+        assertTrue(StagePresentation.shouldPauseForScreenOff(false, true, false, false, false, false, false));
+        assertFalse(StagePresentation.shouldSnapshotOnStop(false, true, false, false, false, false, false));
+
+        assertFalse(StagePresentation.shouldPauseForScreenOff(false, true, false, false, false, false, true));
+        assertTrue(StagePresentation.shouldSnapshotOnStop(false, true, false, false, false, false, true));
+
+        // External picker (image picker / developer settings) skips both screen-off pause and handoff.
+        assertFalse(StagePresentation.shouldPauseForScreenOff(false, true, false, true, false, false, false));
+        assertFalse(StagePresentation.shouldSnapshotOnStop(false, true, false, true, false, false, true));
+
+        // Already prepared in onUserLeaveHint or Y700 parkSurfaces skips both.
+        assertFalse(StagePresentation.shouldPauseForScreenOff(false, true, false, false, true, false, false));
+        assertFalse(StagePresentation.shouldPauseForScreenOff(false, true, false, false, false, true, false));
+    }
+
     @Test public void localSoftKeyboardReducesCardCornerRadiusWithoutAlteringFullscreenOrSideCards() {
         assertEquals(18, StagePresentation.cardCornerRadiusDp(false, false, true, false));
         assertEquals(4, StagePresentation.cardCornerRadiusDp(false, false, true, true));

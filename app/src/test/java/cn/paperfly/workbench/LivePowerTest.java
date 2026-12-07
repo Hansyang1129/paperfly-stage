@@ -94,4 +94,53 @@ public class LivePowerTest {
         now[0]=4800L;power.focus(7);
         assertEquals(List.of("activity:7","activity:7"),backend.calls);
     }
+
+    @Test public void sleepingDisplayWithinThrottleWindowIsNeverSkippedByFocus(){
+        Backend backend=new Backend();
+        long[] now={5000L};
+        boolean[] sleeping={false};
+        LivePower power=new LivePower(backend,id->sleeping[0],()->now[0],LivePower.DEFAULT_ACTIVITY_INTERVAL_MS);
+        power.focus(7);
+        sleeping[0]=true;
+        now[0]=5100L;
+        power.focus(7);
+        sleeping[0]=false;
+        now[0]=5200L;
+        power.focus(7);
+        assertEquals(List.of("activity:7","wake:7","activity:7"),backend.calls);
+    }
+
+    @Test public void multipleSleepingDisplaysEachWakeIndependentlyWithinThrottleWindow(){
+        Backend backend=new Backend();
+        long[] now={6000L};
+        boolean[] sleeping={false};
+        LivePower power=new LivePower(backend,id->sleeping[0],()->now[0],LivePower.DEFAULT_ACTIVITY_INTERVAL_MS);
+        power.input(7);
+        power.input(8);
+        power.input(9);
+        sleeping[0]=true;
+        now[0]=6100L;
+        power.focus(7);
+        power.focus(8);
+        power.focus(9);
+        assertEquals(List.of(
+                "activity:7","activity:8","activity:9",
+                "wake:7","activity:7","wake:8","activity:8","wake:9","activity:9"
+        ),backend.calls);
+    }
+
+    @Test public void offProbeFailureDoesNotSuppressLaterWake(){
+        Backend backend=new Backend();
+        long[] now={7000L};
+        boolean[] throwOnProbe={true};
+        LivePower power=new LivePower(backend,id->{
+            if(throwOnProbe[0])throw new RuntimeException("power service restarting");
+            return true;
+        },()->now[0],LivePower.DEFAULT_ACTIVITY_INTERVAL_MS);
+        power.focus(7);
+        throwOnProbe[0]=false;
+        now[0]=7050L;
+        power.focus(7);
+        assertEquals(List.of("wake:7","activity:7"),backend.calls);
+    }
 }

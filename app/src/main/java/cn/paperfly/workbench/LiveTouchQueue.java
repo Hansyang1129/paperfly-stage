@@ -9,20 +9,53 @@ import java.util.Iterator;
  */
 final class LiveTouchQueue {
     static final int DEFAULT_MAX_QUEUED_MOVES = 2;
+    static final int KIND_RUNNABLE = 0;
+    static final int KIND_TOUCH = 1;
+    static final int KIND_KEY = 2;
+    static final int KIND_FOCUS = 3;
 
     static final class Item {
+        final int kind;
         final int displayId;
         final boolean coalescableMove;
         final int pointerCount;
         final Runnable run;
         final Runnable onDrop;
+        final Object payload;
+        final Object token;
 
         Item(int displayId, boolean coalescableMove, int pointerCount, Runnable run, Runnable onDrop) {
+            this.kind = KIND_RUNNABLE;
             this.displayId = displayId;
             this.coalescableMove = coalescableMove;
             this.pointerCount = pointerCount;
             this.run = run;
             this.onDrop = onDrop;
+            this.payload = null;
+            this.token = null;
+        }
+
+        private Item(int kind, int displayId, boolean coalescableMove, int pointerCount, Object payload, Object token) {
+            this.kind = kind;
+            this.displayId = displayId;
+            this.coalescableMove = coalescableMove;
+            this.pointerCount = pointerCount;
+            this.run = null;
+            this.onDrop = null;
+            this.payload = payload;
+            this.token = token;
+        }
+
+        static Item touch(int displayId, boolean coalescableMove, int pointerCount, Object event, Object token) {
+            return new Item(KIND_TOUCH, displayId, coalescableMove, pointerCount, event, token);
+        }
+
+        static Item key(int displayId, Object event, Object token) {
+            return new Item(KIND_KEY, displayId, false, 0, event, token);
+        }
+
+        static Item focus(int displayId, Object token) {
+            return new Item(KIND_FOCUS, displayId, false, 0, null, token);
         }
     }
 
@@ -37,11 +70,11 @@ final class LiveTouchQueue {
         this.maxQueuedMoves = Math.max(1, maxQueuedMoves);
     }
 
-    void enqueue(Item item) {
-        if (item == null || item.run == null) return;
+    Item enqueue(Item item) {
+        if (item == null || (item.kind == KIND_RUNNABLE && item.run == null)) return null;
         Item dropped = null;
         synchronized (this) {
-            if (item.coalescableMove) {
+            if (item.coalescableMove && !queue.isEmpty()) {
                 // Only shed an earlier queued ACTION_MOVE if it sits in the contiguous tail of
                 // matching moves for this display, so ordering relative to DOWN/UP/focus/keys stays exact.
                 int matchingTail = 0;
@@ -65,6 +98,7 @@ final class LiveTouchQueue {
         if (dropped != null && dropped.onDrop != null) {
             dropped.onDrop.run();
         }
+        return dropped;
     }
 
     synchronized Item poll() {

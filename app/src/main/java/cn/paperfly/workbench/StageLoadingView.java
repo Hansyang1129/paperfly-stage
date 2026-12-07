@@ -39,11 +39,12 @@ final class StageLoadingView extends View {
         setContentDescription(name+"，"+value);
         setAlpha(1f);setVisibility(VISIBLE);invalidate();
     }
-    void reveal(){
+    void reveal(){reveal(null);}
+    void reveal(Runnable onHidden){
         if(getVisibility()!=VISIBLE||revealing)return;
         revealing=true;int expected=++generation;
         animate().alpha(0f).setDuration(200).setInterpolator(new DecelerateInterpolator())
-                .withEndAction(()->{if(generation==expected){setVisibility(GONE);revealing=false;}}).start();
+                .withEndAction(()->{if(generation==expected){setVisibility(GONE);revealing=false;if(onHidden!=null)onHidden.run();}}).start();
     }
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
         background=new LinearGradient(0,0,w,h,0xff1e2127,0xff131519,Shader.TileMode.CLAMP);

@@ -57,6 +57,15 @@ public class RailActivityPolicyTest {
         assertTrue(policy.complete(resume,true));assertFalse(policy.isPaused(20));
     }
 
+    @Test public void frameGateResetAllowsAutomaticPauseAfterSurfaceRebind(){
+        RailActivityPolicy.FrameGate gate=new RailActivityPolicy.FrameGate();
+        gate.resizeResumed(12,12);
+        assertFalse(gate.pauseReady(1));
+        gate.reset();
+        assertFalse(gate.pauseReady(0));
+        assertTrue(gate.pauseReady(1));
+    }
+
     @Test public void resizeFrameArrivalAllowsOneAutomaticPauseSync(){
         RailActivityPolicy policy=new RailActivityPolicy();policy.setKeepActive(false);
         RailActivityPolicy.FrameGate gate=new RailActivityPolicy.FrameGate();
@@ -274,5 +283,22 @@ public class RailActivityPolicyTest {
         assertTrue(policy.finish(retry,true).current());
         assertFalse(policy.needsResume(side));assertFalse(policy.inactive(20));
         assertNull(policy.sync(state,true));
+    }
+
+    @Test public void escapeGuardIgnoresInFlightFramesAndCapsRepauseAttempts(){
+        RailActivityPolicy.EscapeGuard guard=new RailActivityPolicy.EscapeGuard();
+        assertFalse(guard.onFrame(5000L));
+        guard.onPaused(1000L);
+        assertFalse("暂停后刚到达的在途帧不能误判逃逸",guard.onFrame(1000L+RailActivityPolicy.EscapeGuard.SETTLE_MS-1L));
+        assertTrue("稳定期后仍有新帧必须触发重暂停",guard.onFrame(1000L+RailActivityPolicy.EscapeGuard.SETTLE_MS));
+        assertFalse("冷却期内不能连续触发",guard.onFrame(1000L+RailActivityPolicy.EscapeGuard.SETTLE_MS+RailActivityPolicy.EscapeGuard.COOLDOWN_MS-1L));
+        long second=1000L+RailActivityPolicy.EscapeGuard.SETTLE_MS+RailActivityPolicy.EscapeGuard.COOLDOWN_MS;
+        assertTrue(guard.onFrame(second));
+        long third=second+RailActivityPolicy.EscapeGuard.COOLDOWN_MS;
+        assertTrue(guard.onFrame(third));
+        assertFalse("超过最大重暂停次数后必须停手，防止循环",guard.onFrame(third+RailActivityPolicy.EscapeGuard.COOLDOWN_MS*2));
+        guard.onResumedOrReset();
+        guard.onPaused(50000L);
+        assertTrue("恢复后再次进入暂停必须重置预算",guard.onFrame(50000L+RailActivityPolicy.EscapeGuard.SETTLE_MS));
     }
 }

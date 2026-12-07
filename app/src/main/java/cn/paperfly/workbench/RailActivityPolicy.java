@@ -19,6 +19,7 @@ final class RailActivityPolicy {
     }
     static final class FrameGate {
         private int waitingAfter=-1;
+        void reset(){waitingAfter=-1;}
         void resizeResumed(int requestFrames,int currentFrames){
             if(currentFrames<=requestFrames)waitingAfter=Math.max(waitingAfter,requestFrames);
         }
@@ -26,6 +27,41 @@ final class RailActivityPolicy {
         boolean onFrame(int frames){
             if(waitingAfter<0||frames<=waitingAfter)return false;
             waitingAfter=-1;return true;
+        }
+    }
+    /**
+     * Bounded detector for late-spawned root tasks (e.g., delayed login dialogs or post-splash
+     * activities) that render on an already-paused side-rail VirtualDisplay.
+     */
+    static final class EscapeGuard {
+        static final long SETTLE_MS=800L;
+        static final long COOLDOWN_MS=4000L;
+        static final int MAX_ATTEMPTS=3;
+        private boolean armed;
+        private long armedAtMs;
+        private long lastTriggerMs=Long.MIN_VALUE;
+        private int attempts;
+        void onPaused(long nowMs){
+            if(!armed){
+                armed=true;
+                armedAtMs=nowMs;
+                lastTriggerMs=Long.MIN_VALUE;
+                attempts=0;
+            }
+        }
+        void onResumedOrReset(){
+            armed=false;
+            armedAtMs=0L;
+            lastTriggerMs=Long.MIN_VALUE;
+            attempts=0;
+        }
+        boolean onFrame(long nowMs){
+            if(!armed||attempts>=MAX_ATTEMPTS)return false;
+            if(nowMs-armedAtMs<SETTLE_MS)return false;
+            if(lastTriggerMs!=Long.MIN_VALUE&&nowMs-lastTriggerMs<COOLDOWN_MS)return false;
+            lastTriggerMs=nowMs;
+            attempts++;
+            return true;
         }
     }
     static final class Request {

@@ -510,6 +510,87 @@ public class StageLayoutTest {
         assertFalse(hiddenTablet.reservesDockCanvas(false,false));
     }
 
+    @Test public void phoneLandscapeCapsRailCardAspectRatioAndClampsChrome(){
+        float density=2.75f;
+        // OPPO Find N3 outer screen (2484x1116) after landscape cutout & status bar inset (~2352x1020).
+        int width=2352,height=1020;
+        WorkspaceStyle base=WorkspaceStyle.DEFAULT;
+        for(int railDp:new int[]{70,85,120,190})
+            for(int mode:new int[]{WorkspaceStyle.CARDS_DEFAULT,WorkspaceStyle.CARDS_COMPACT}){
+                WorkspaceStyle style=new WorkspaceStyle(base.backgroundStart,base.backgroundMiddle,base.backgroundEnd,
+                        Math.max(70,Math.round(railDp*.59f)),railDp,railDp==190?base.maxRailFraction:.35f,
+                        false,mode,1f,"",0,true,true);
+                StageLayout normal=new StageLayout(width,height,density,false,3,style);
+                normal.dockInset=Math.round(normal.dockInsetDp()*density);
+                StageLayout.Bounds primary=normal.canvasTarget(0,0);
+                float primaryRatio=primary.width()/primary.height();
+                assertTrue("Expected ultra-wide phone landscape primary ratio > 2.0",primaryRatio>2f);
+                normal.railAspectRatio=primaryRatio;
+                normal.railReferenceHeight=normal.railHeight();
+
+                StageLayout.Bounds side=normal.target(1,0);
+                StageLayout.Bounds add=normal.target(3,0);
+                assertEquals(StageLayout.PHONE_LANDSCAPE_RAIL_MAX_ASPECT_RATIO,side.width()/side.height(),.01f);
+                assertTrue("Narrow rail card height must not collapse below 28dp",side.height()>=28f*density);
+                assertEquals(normal.railGap(),normal.target(2,0).top-side.bottom,.01f);
+
+                int badgeSize=StageLayout.railPreviewBadgeSize(normal.railBadgeSize(),density,false);
+                assertTrue("Preview badge must fit inside rail card height",badgeSize<side.height());
+                assertTrue(badgeSize<=Math.round(30f*density));
+
+                int addW=Math.round(add.width()),addH=Math.round(add.height());
+                int addBadge=StageLayout.addCardBadgeSizePx(addW,addH,density);
+                float addCorner=StageLayout.addCardCornerRadiusPx(addW,addH,density);
+                assertTrue("Add badge circle must fit cleanly inside addCard",addBadge<addH);
+                assertTrue("Add card corner must not collapse into a capsule",addCorner<=addH*.3f);
+
+                assertTrue(StageLayout.needsCoverCrop(side.width(),side.height(),Math.round(primary.width()),Math.round(primary.height())));
+                StageLayout.CoverCrop landCrop=StageLayout.coverCrop(side.width(),side.height(),Math.round(primary.width()),Math.round(primary.height()));
+                assertFalse(landCrop.isIdentity());
+                assertTrue(landCrop.scaleX>=1f&&landCrop.scaleX<=StageLayout.MAX_HORIZONTAL_COVER_CROP+.001f);
+
+                StageLayout.CoverCrop portCrop=StageLayout.coverCrop(side.width(),side.height(),1080,2200);
+                assertFalse(portCrop.isIdentity());
+                assertEquals(1f,portCrop.scaleX,.001f);
+                assertEquals(0f,portCrop.translateY,.001f);
+
+                // Fullscreen preserves the capped aspect ratio, visible gap, and fits within the fullscreen rail.
+                StageLayout full=new StageLayout(width,height,density,true,3,style);
+                full.railAspectRatio=primaryRatio;
+                full.railReferenceHeight=normal.railHeight();
+                StageLayout.Bounds fullSide=full.target(1,0);
+                assertEquals(StageLayout.PHONE_LANDSCAPE_RAIL_MAX_ASPECT_RATIO,fullSide.width()/fullSide.height(),.01f);
+                assertTrue(fullSide.height()<=side.height()+.01f);
+                assertTrue(fullSide.height()>=28f*density);
+                if(railDp<=120){
+                    assertEquals(side.width(),fullSide.width(),.01f);
+                    assertEquals(side.height(),fullSide.height(),.01f);
+                }
+                assertEquals(full.railGap(),full.target(2,0).top-fullSide.bottom,.01f);
+                StageLayout.Bounds fullAdd=full.target(3,full.clampOffset(Float.MAX_VALUE));
+                assertTrue(fullAdd.top>=full.railTop()-1&&fullAdd.bottom<=full.railBottom()+1);
+            }
+    }
+
+    @Test public void tabletRailPreservesNativePrimaryRatioAndDefaultChromeSizes(){
+        float density=2.25f;
+        for(int[] screen:new int[][]{{2304,1320},{1440,2184},{3200,2016}})
+            for(int mode:new int[]{WorkspaceStyle.CARDS_DEFAULT,WorkspaceStyle.CARDS_COMPACT}){
+                StageLayout layout=new StageLayout(screen[0],screen[1],density,false,5,cardMode(mode));
+                layout.dockInset=Math.round(StageLayout.DOCK_INSET_DP*density);
+                StageLayout.Bounds primary=layout.canvasTarget(0,0);
+                float primaryRatio=primary.width()/primary.height();
+                layout.railAspectRatio=primaryRatio;
+                layout.railReferenceHeight=layout.railHeight();
+
+                StageLayout.Bounds side=layout.target(1,0);
+                assertEquals(primaryRatio,side.width()/side.height(),.001f);
+                assertEquals(Math.round(30f*density),StageLayout.railPreviewBadgeSize(layout.railBadgeSize(),density,false));
+                assertEquals(Math.round(38f*density),StageLayout.addCardBadgeSizePx(Math.round(side.width()),Math.round(side.height()),density));
+                assertEquals(Math.round(18f*density),StageLayout.addCardCornerRadiusPx(Math.round(side.width()),Math.round(side.height()),density),.01f);
+            }
+    }
+
     private WorkspaceStyle cardMode(int mode){
         WorkspaceStyle base=WorkspaceStyle.DEFAULT;
         return new WorkspaceStyle(base.backgroundStart,base.backgroundMiddle,base.backgroundEnd,112,190,.19f,false,mode,1f,"",0,true);

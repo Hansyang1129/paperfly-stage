@@ -12,7 +12,7 @@ final class RailAppBadge extends FrameLayout {
     final ImageView icon;
     private final TextView count;
     private String name="";
-    private boolean paused;
+    private boolean paused,deferred;
     RailAppBadge(Context context){
         super(context);setClipChildren(false);
         icon=new ImageView(context);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setPadding(dp(1),dp(1),dp(1),dp(1));
@@ -25,6 +25,10 @@ final class RailAppBadge extends FrameLayout {
     }
     void describe(String name,int members){this.name=name;updateDescription();setTooltipText(name);count.setVisibility(members>1?VISIBLE:GONE);if(members>1)count.setText(Integer.toString(members));}
     void setPausedDescription(boolean value){if(paused==value)return;paused=value;updateDescription();}
-    private void updateDescription(){setContentDescription("切换到"+name+(paused?"，已暂停，点按恢复":""));}
+    void setDeferredDescription(boolean value){if(deferred==value)return;deferred=value;updateDescription();}
+    private void updateDescription(){
+        String suffix=deferred?"，未打开，点按打开":(paused?"，已暂停，点按恢复":"");
+        setContentDescription("切换到"+name+suffix);
+    }
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
 }

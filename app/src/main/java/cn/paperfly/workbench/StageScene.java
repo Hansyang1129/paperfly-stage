@@ -17,6 +17,7 @@ final class StageScene extends FrameLayout {
     private static final int BLUR_RADIUS_DP = 18;
     private FolderBackdrop backdrop;
     private boolean recordingBackdrop;
+    private boolean backdropDirty = true;
 
     StageScene(Context context) {
         super(context);
@@ -34,13 +35,23 @@ final class StageScene extends FrameLayout {
         if (backdrop == null) {
             backdrop = new FolderBackdrop(WorkbenchUi.dp(getContext(), BLUR_RADIUS_DP));
         }
-        if (backdrop.update(overlay, left, top, width, height)) invalidate();
+        if (backdrop.update(overlay, left, top, width, height)) {
+            backdropDirty = true;
+            invalidate();
+        }
+    }
+
+    void invalidateFolderBackdrop() {
+        if (backdrop != null && backdrop.overlay != null) {
+            backdropDirty = true;
+        }
     }
 
     void clearFolderBackdrop() {
         if (backdrop == null || backdrop.overlay == null) return;
         backdrop.overlay = null;
         backdrop.node.discardDisplayList();
+        backdropDirty = true;
         invalidate();
     }
 
@@ -55,7 +66,9 @@ final class StageScene extends FrameLayout {
 
     @Override protected void dispatchDraw(Canvas canvas) {
         FolderBackdrop region = backdrop;
-        if (region != null && region.overlay != null && canvas.isHardwareAccelerated()) {
+        if (region != null && region.overlay != null && canvas.isHardwareAccelerated()
+                && (backdropDirty || !region.node.hasDisplayList())) {
+            backdropDirty = false;
             recordFolderBackdrop(region);
         }
         super.dispatchDraw(canvas);

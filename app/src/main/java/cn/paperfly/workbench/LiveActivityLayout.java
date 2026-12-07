@@ -68,7 +68,7 @@ final class LiveActivityLayout {
         return result;
     }
 
-    private static volatile InsetsReflection insetsReflection;
+    private static final ConcurrentHashMap<Class<?>, Object> INSETS_REFLECTION_CACHE = new ConcurrentHashMap<>();
 
     private static final class InsetsReflection {
         final Class<?> stateType;
@@ -99,11 +99,17 @@ final class LiveActivityLayout {
     static Boolean readImeVisibility(Object windowManager, int displayId) {
         if (windowManager == null) return null;
         try {
-            InsetsReflection ref = insetsReflection;
-            if (ref == null) {
-                ref = new InsetsReflection(windowManager.getClass());
-                insetsReflection = ref;
+            Class<?> wmType = windowManager.getClass();
+            Object cached = INSETS_REFLECTION_CACHE.get(wmType);
+            if (cached == null) {
+                try {
+                    cached = new InsetsReflection(wmType);
+                } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
+                    cached = MISSING;
+                }
+                INSETS_REFLECTION_CACHE.putIfAbsent(wmType, cached);
             }
+            if (!(cached instanceof InsetsReflection ref)) return null;
             Object state = ref.stateCtor.newInstance();
             // System bar consumption is returned separately. The filled InsetsState carries
             // visibility for sources on this display, without limiting it to app bounds.

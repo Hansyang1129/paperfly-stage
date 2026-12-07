@@ -23,6 +23,7 @@ final class StageMenu {
         void toggleRailVisibility();
         void dock();
         void keepScreenOn();
+        void powerOverlay();
         void shortcuts();
         void back();
         void fullscreen();
@@ -35,6 +36,8 @@ final class StageMenu {
         void exit();
     }
     private static final Object MEMORY_VALUE_TAG=new Object();
+    private static final Object POWER_CHIP_TAG=new Object();
+    private static final Object POWER_VALUE_TAG=new Object();
     private static final class Action {
         final WorkbenchIcon.Kind icon;final String label,description,status;final Runnable action;
         Action(WorkbenchIcon.Kind icon,String label,String description,Runnable action){this(icon,label,description,null,action);}
@@ -56,10 +59,13 @@ final class StageMenu {
         return create(activity,anchor,app,memory,fullscreen,multiMember,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,false,false,actions,collapseControls,revealHint);
     }
     static WorkbenchDialog create(Activity activity,View anchor,String app,String memory,boolean fullscreen,boolean multiMember,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis,boolean keepScreenOn,boolean railHidden,Actions actions,Runnable collapseControls,String revealHint){
+        return create(activity,anchor,app,memory,null,0xe6eef2f7,fullscreen,multiMember,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden,false,actions,collapseControls,revealHint);
+    }
+    static WorkbenchDialog create(Activity activity,View anchor,String app,String memory,String powerSummary,int powerColor,boolean fullscreen,boolean multiMember,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis,boolean keepScreenOn,boolean railHidden,boolean powerOverlay,Actions actions,Runnable collapseControls,String revealHint){
         boolean hasApp=app!=null;
-        StageMenuPresentation presentation=new StageMenuPresentation(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden);
+        StageMenuPresentation presentation=new StageMenuPresentation(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden,powerOverlay);
         WorkbenchDialog d=new WorkbenchDialog(activity,parallelMode?"多任务":"工作台",null,480).anchoredTo(anchor).menuSurface();
-        headerRow(d,hasApp?app:(parallelMode?"多任务":"工作台"),hasApp,memory,actions::memory);
+        headerRow(d,hasApp?app:(parallelMode?"多任务":"工作台"),hasApp,memory,powerSummary,powerColor,actions::memory);
         topCards(d,presentation.topRows(),parallelMode,railHidden,actions);
         LinearLayout columns=new LinearLayout(d.getContext());columns.setBaselineAligned(false);
         LinearLayout.LayoutParams columnsParams=new LinearLayout.LayoutParams(-1,-2);
@@ -85,9 +91,22 @@ final class StageMenu {
     }
     static void updateMemorySummary(WorkbenchDialog dialog,String memory){
         TextView value=dialog.body.findViewWithTag(MEMORY_VALUE_TAG);if(value==null)return;
-        value.setText(memory);View row=(View)value.getParent();row.setContentDescription("系统可用内存，"+memory+"，点击查看详情");
+        value.setText(memory);View row=(View)value.getParent();row.setContentDescription("系统可用内存，"+memory+"，点击查看内存与功耗详情");
     }
-    private static void headerRow(WorkbenchDialog d,String title,boolean hasApp,String memory,Runnable memoryAction){
+    static void updatePowerSummary(WorkbenchDialog dialog,String powerSummary,int powerColor){
+        View chip=dialog.body.findViewWithTag(POWER_CHIP_TAG);
+        TextView value=dialog.body.findViewWithTag(POWER_VALUE_TAG);
+        if(chip==null||value==null)return;
+        if(powerSummary==null||powerSummary.isEmpty()){
+            chip.setVisibility(View.GONE);
+            return;
+        }
+        chip.setVisibility(View.VISIBLE);
+        if(!powerSummary.contentEquals(value.getText()))value.setText(powerSummary);
+        value.setTextColor(powerColor);
+        chip.setContentDescription("实时功耗与温度，"+powerSummary+"，点击查看详情");
+    }
+    private static void headerRow(WorkbenchDialog d,String title,boolean hasApp,String memory,String powerSummary,int powerColor,Runnable memoryAction){
         Context c=d.getContext();
         LinearLayout bar=new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -104,13 +123,35 @@ final class StageMenu {
         name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         bar.addView(name,new LinearLayout.LayoutParams(0,-2,1));
 
+        LinearLayout powerChip=new LinearLayout(c);
+        powerChip.setTag(POWER_CHIP_TAG);
+        powerChip.setGravity(Gravity.CENTER_VERTICAL);
+        powerChip.setPadding(WorkbenchUi.dp(c,8),WorkbenchUi.dp(c,6),WorkbenchUi.dp(c,8),WorkbenchUi.dp(c,6));
+        powerChip.setBackground(WorkbenchUi.touchBorder(c,WorkbenchUi.GROUP,WorkbenchUi.LINE,99));
+        powerChip.setFocusable(true);
+        powerChip.setTooltipText("查看内存与功耗详情");
+        TextView powerValue=WorkbenchUi.text(c,powerSummary==null?"":powerSummary,12,powerColor);
+        powerValue.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        powerValue.setFontFeatureSettings("tnum");
+        powerValue.setMaxLines(1);powerValue.setTag(POWER_VALUE_TAG);
+        powerChip.addView(powerValue);
+        powerChip.setOnClickListener(v->d.runAfterDismiss(memoryAction));
+        if(powerSummary==null||powerSummary.isEmpty()){
+            powerChip.setVisibility(View.GONE);
+        }else{
+            powerChip.setContentDescription("实时功耗与温度，"+powerSummary+"，点击查看详情");
+        }
+        LinearLayout.LayoutParams powerParams=new LinearLayout.LayoutParams(-2,-2);
+        powerParams.leftMargin=WorkbenchUi.dp(c,8);
+        bar.addView(powerChip,powerParams);
+
         LinearLayout chip=new LinearLayout(c);
         chip.setGravity(Gravity.CENTER_VERTICAL);
         chip.setPadding(WorkbenchUi.dp(c,10),WorkbenchUi.dp(c,6),WorkbenchUi.dp(c,8),WorkbenchUi.dp(c,6));
         chip.setBackground(WorkbenchUi.touchBorder(c,WorkbenchUi.GROUP,WorkbenchUi.LINE,99));
         chip.setFocusable(true);
-        chip.setContentDescription("系统可用内存，"+memory+"，点击查看详情");
-        chip.setTooltipText("查看内存详情");
+        chip.setContentDescription("系统可用内存，"+memory+"，点击查看内存与功耗详情");
+        chip.setTooltipText("查看内存与功耗详情");
         TextView prefix=WorkbenchUi.text(c,"可用",12,WorkbenchUi.MUTED);
         prefix.setMaxLines(1);
         chip.addView(prefix);
@@ -126,7 +167,7 @@ final class StageMenu {
         chip.addView(next,nextParams);
         chip.setOnClickListener(v->d.runAfterDismiss(memoryAction));
         LinearLayout.LayoutParams chipParams=new LinearLayout.LayoutParams(-2,-2);
-        chipParams.leftMargin=WorkbenchUi.dp(c,10);
+        chipParams.leftMargin=WorkbenchUi.dp(c,6);
         bar.addView(chip,chipParams);
         d.body.addView(bar);
         hairline(d,0);
@@ -193,6 +234,9 @@ final class StageMenu {
             case KEEP_SCREEN_ON:return new Action(WorkbenchIcon.Kind.SCREEN_ON,row.label,
                     row.checked?"工作台前台期间保持屏幕常亮，点按关闭":"工作台前台期间保持屏幕常亮，默认跟随系统息屏",
                     row.checked?"已开启":"已关闭",actions::keepScreenOn);
+            case POWER_OVERLAY:return new Action(WorkbenchIcon.Kind.LIVE,row.label,
+                    row.checked?"在工作台角落悬浮显示实时功耗与温度，点按关闭":"在工作台角落悬浮显示实时功耗与温度，排查发热时开启",
+                    row.checked?"已开启":"已关闭",actions::powerOverlay);
             case TOGGLE_RAIL:return new Action(WorkbenchIcon.Kind.SIDEBAR,row.label,
                     railHidden?"恢复侧边卡片栏":"隐藏侧边卡片栏，扩展主应用横向宽度",actions::toggleRailVisibility);
             case DOCK_SETTINGS:return new Action(WorkbenchIcon.Kind.DOCK,row.label,"固定与自动隐藏",actions::dock);

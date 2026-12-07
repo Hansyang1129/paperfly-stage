@@ -102,7 +102,14 @@ final class BridgeState {
 
     private static Connection liveConnection() {
         Connection current = connection;
-        return current != null && current.binder.pingBinder() ? current : null;
+        if (current == null) return null;
+        if (!current.binder.isBinderAlive()) {
+            synchronized (BridgeState.class) {
+                if (connection == current) { connection = null; announce(); }
+            }
+            return null;
+        }
+        return current;
     }
 
     private static BridgeSource sourceOf(Connection current) {
