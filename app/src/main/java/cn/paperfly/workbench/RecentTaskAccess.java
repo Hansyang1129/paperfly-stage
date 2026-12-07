@@ -93,6 +93,9 @@ final class RecentTaskAccess {
         return resumeOnDisplay(component,ownerUser,display,area);
     }
     int resumeOnDisplay(ComponentName component,int targetUser,int display,LiveCanvasArea area)throws Exception{
+        return resumeOnDisplay(component,targetUser,display,area,null);
+    }
+    int resumeOnDisplay(ComponentName component,int targetUser,int display,LiveCanvasArea area,long[] revealAtNanos)throws Exception{
         LiveTaskCompat tasks = LiveTaskCompat.connect();
         List<LiveTaskCompat.Root> liveRoots = null;
         for (ActivityManager.RecentTaskInfo task : tasks(targetUser)) {
@@ -111,7 +114,7 @@ final class RecentTaskAccess {
             }
             LiveTaskCompat.Root standalone = findStandalone(liveRoots, component, id, targetUser);
             if (standalone == null) continue;
-            return restoreOnDisplay(tasks, component, standalone, display, area, false, false, targetUser);
+            return restoreOnDisplay(tasks, component, standalone, display, area, false, false, targetUser, revealAtNanos);
         }
         return -1;
     }
@@ -161,12 +164,17 @@ final class RecentTaskAccess {
     }
     boolean restoreMovedTask(ComponentName component, int taskId, Object token, int display,
                              LiveCanvasArea area, boolean remainHidden, int targetUser) throws Exception {
+        return restoreMovedTask(component, taskId, token, display, area, remainHidden, targetUser, null);
+    }
+    boolean restoreMovedTask(ComponentName component, int taskId, Object token, int display,
+                             LiveCanvasArea area, boolean remainHidden, int targetUser,
+                             long[] revealAtNanos) throws Exception {
         if (taskId < 0 || token == null) return false;
         LiveTaskCompat tasks = LiveTaskCompat.connect();
         LiveTaskCompat.Root source = standalone(tasks, component, taskId, targetUser);
         if (source == null || !token.equals(source.token) || !tasks.rootsOnDisplay(display).isEmpty())
             return false;
-        restoreOnDisplay(tasks, component, source, display, area, true, remainHidden, targetUser);
+        restoreOnDisplay(tasks, component, source, display, area, true, remainHidden, targetUser, revealAtNanos);
         return true;
     }
 
@@ -238,7 +246,7 @@ final class RecentTaskAccess {
 
     private int restoreOnDisplay(LiveTaskCompat tasks, ComponentName component, LiveTaskCompat.Root source,
                                  int display, LiveCanvasArea area, boolean requireEmpty, boolean remainHidden,
-                                 int targetUser)
+                                 int targetUser, long[] revealAtNanos)
             throws Exception {
         // Keep the stopped task invisible through intermediate display configurations.
         // Only the final target configuration should be delivered when it becomes visible.
@@ -298,6 +306,9 @@ final class RecentTaskAccess {
             }
             @Override public void show() throws Exception {
                 if (!moved || !remainHidden) {
+                    if (moved && revealAtNanos != null && revealAtNanos.length > 0) {
+                        revealAtNanos[0] = System.nanoTime();
+                    }
                     // Only reveal through a transition after this task has reached our display.
                     transactions.show(token, moved && transitionReveal);
                 }

@@ -6,7 +6,7 @@ import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 /** User-added system shortcut. It only opens the app's normal validated entry. */
 public final class WorkbenchTileService extends TileService {
-    @Override public void onStartListening(){Tile tile=getQsTile();if(tile!=null){tile.setLabel("纸飞工作台");tile.setState(Tile.STATE_INACTIVE);tile.updateTile();}}
+    @Override public void onStartListening(){Tile tile=getQsTile();if(tile!=null){tile.setLabel(getString(R.string.app_name));tile.setState(Tile.STATE_INACTIVE);tile.updateTile();}}
     // The Intent overload is required only on Android 11–13; Android 14+ always uses PendingIntent.
     @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     @Override public void onClick(){super.onClick();Intent intent=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

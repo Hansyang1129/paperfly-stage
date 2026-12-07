@@ -4,16 +4,18 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class StandaloneWatchPolicyTest {
-    @Test public void detachedPollingKeepsFastDiscovery(){
+    @Test public void detachedPollingKeepsFastDiscoveryAndSlowsOnScreenOff(){
         StandaloneWatchPolicy policy=new StandaloneWatchPolicy();
         assertEquals(1000L,policy.onSuccess(false));
-        assertEquals(1000L,policy.onSuccess(false));
+        assertEquals(1000L,policy.onSuccess(false,true));
+        assertEquals(30000L,policy.onSuccess(false,false));
     }
 
     @Test public void attachedPollingUsesSteadyIntervalAndDetachRestoresDiscovery(){
         StandaloneWatchPolicy policy=new StandaloneWatchPolicy();
-        assertEquals(5000L,policy.onSuccess(true));
-        assertEquals(5000L,policy.onSuccess(true));
+        assertEquals(15000L,policy.onSuccess(true));
+        assertEquals(15000L,policy.onSuccess(true,true));
+        assertEquals(60000L,policy.onSuccess(true,false));
         assertEquals(1000L,policy.onSuccess(false));
     }
 
@@ -44,7 +46,7 @@ public class StandaloneWatchPolicyTest {
         assertTrue(policy.shouldLogFailure(1000L));
         policy.onFailure();
         policy.onFailure();
-        assertEquals(5000L,policy.onSuccess(true));
+        assertEquals(15000L,policy.onSuccess(true));
         assertEquals(1000L,policy.onFailure());
         assertTrue(policy.shouldLogFailure(2000L));
         assertEquals(1000L,policy.onSuccess(false));

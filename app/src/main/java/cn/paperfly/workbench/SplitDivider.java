@@ -49,13 +49,26 @@ final class SplitDivider extends FrameLayout {
     private float coordinate(int index){return PaneLayout.divider(bounds,preview,index,horizontal,gap);}
     private void position(){
         if(bounds==null)return;float middle=horizontal?(bounds.top+bounds.bottom)/2:(bounds.left+bounds.right)/2;
+        int w=dp(horizontal?32:64),h=dp(horizontal?64:32);
+        boolean anyChanged=false;
         for(int i=0;i<handles.size();i++){
-            Handle handle=handles.get(i);LayoutParams lp=(LayoutParams)handle.getLayoutParams();int w=dp(horizontal?32:64),h=dp(horizontal?64:32);
-            if(lp.width!=w||lp.height!=h){lp.width=w;lp.height=h;handle.setLayoutParams(lp);}
-            handle.setTranslationX((horizontal?coordinate(i):middle)-w/2f);handle.setTranslationY((horizontal?middle:coordinate(i))-h/2f);
-            String description="第 "+(i+1)+" 和第 "+(i+2)+" 个应用的分隔条：拖动调比例，轻点管理窗口";
-            handle.setContentDescription(description);handle.setTooltipText("拖动调比例 · 轻点管理窗口");handle.invalidate();
-        }invalidate();
+            Handle handle=handles.get(i);LayoutParams lp=(LayoutParams)handle.getLayoutParams();
+            boolean handleChanged=false;
+            if(lp.width!=w||lp.height!=h){lp.width=w;lp.height=h;handle.setLayoutParams(lp);handleChanged=true;}
+            float tx=(horizontal?coordinate(i):middle)-w/2f,ty=(horizontal?middle:coordinate(i))-h/2f;
+            if(Math.abs(handle.getTranslationX()-tx)>0.25f){handle.setTranslationX(tx);handleChanged=true;}
+            if(Math.abs(handle.getTranslationY()-ty)>0.25f){handle.setTranslationY(ty);handleChanged=true;}
+            boolean isActive=i==active;
+            if(handle.lastActive!=isActive||handle.lastHorizontal!=horizontal){
+                handle.lastActive=isActive;handle.lastHorizontal=horizontal;handleChanged=true;
+            }
+            if(handle.getContentDescription()==null){
+                handle.setContentDescription("第 "+(i+1)+" 和第 "+(i+2)+" 个应用的分隔条：拖动调比例，轻点管理窗口");
+                handle.setTooltipText("拖动调比例 · 轻点管理窗口");
+            }
+            if(handleChanged){handle.invalidate();anyChanged=true;}
+        }
+        if(anyChanged||dragging()||moved)invalidate();
     }
     @Override protected void onDraw(Canvas canvas){
         if(!dragging()||!moved)return;
@@ -75,6 +88,8 @@ final class SplitDivider extends FrameLayout {
     }
     private final class Handle extends View {
         final int index;
+        boolean lastActive;
+        boolean lastHorizontal;
         Handle(Context context,int index){super(context);this.index=index;setFocusable(true);setOnClickListener(v->{if(card!=null&&index+1<card.apps.size())actions.edit(card,index,horizontal,this);});}
         @Override protected void onDraw(Canvas canvas){
             paint.setColor(index==active?WorkbenchUi.ACCENT:0xddffffff);float x=getWidth()/2f,y=getHeight()/2f;

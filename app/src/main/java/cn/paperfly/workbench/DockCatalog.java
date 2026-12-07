@@ -40,5 +40,11 @@ final class DockCatalog implements AutoCloseable {
         return new Asset(component, null);
     }
     void invalidate(){generation++;cache.clear();pending.clear();}
+    void invalidatePackage(String packageName){
+        if(packageName==null||packageName.isEmpty()){invalidate();return;}
+        String prefix=packageName+"/";
+        cache.keySet().removeIf(component->component.startsWith(prefix));
+        pending.removeIf(component->component.startsWith(prefix));
+    }
     @Override public void close(){closed=true;reader.shutdown();main.removeCallbacksAndMessages(null);}
 }

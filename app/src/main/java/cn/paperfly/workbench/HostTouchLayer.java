@@ -33,7 +33,6 @@ final class HostTouchLayer implements AutoCloseable {
     private final Runnable attach = this::attach;
     private WindowManager.LayoutParams params;
     private boolean closed, attached, interactive = true, dispatching;
-    private float refreshRate;
     private List<Rect> exclusionRects = Collections.emptyList();
     private List<Rect> appliedExclusionRects = Collections.emptyList();
 
@@ -68,12 +67,6 @@ final class HostTouchLayer implements AutoCloseable {
         applyParams();
     }
 
-    void setRefreshRate(float rate) {
-        if (closed || rate <= 0f || Math.abs(refreshRate - rate) < 0.01f) return;
-        refreshRate = rate;
-        applyParams();
-    }
-
     void setSystemGestureExclusionRects(List<Rect> rects) {
         List<Rect> normalized = rects == null || rects.isEmpty() ? Collections.emptyList() : rects;
         if (exclusionRects.equals(normalized)) return;
@@ -101,7 +94,6 @@ final class HostTouchLayer implements AutoCloseable {
         params.gravity = Gravity.TOP | Gravity.START;
         params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         params.setFitInsetsTypes(0);
-        if (refreshRate > 0f) params.preferredRefreshRate = refreshRate;
         params.setTitle("Workbench touch layer");
         try {
             manager.addView(surface, params);
@@ -128,7 +120,6 @@ final class HostTouchLayer implements AutoCloseable {
     private void applyParams() {
         if (!attached || closed || params == null) return;
         params.flags = buildFlags(interactive);
-        if (refreshRate > 0f) params.preferredRefreshRate = refreshRate;
         surface.setVisibility(interactive ? View.VISIBLE : View.GONE);
         applyExclusionRects();
         try {

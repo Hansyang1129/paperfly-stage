@@ -49,4 +49,67 @@ final class LiveCanvasPolicy {
         return sdk == 37 && "xiaomi".equalsIgnoreCase(manufacturer) && "violin".equalsIgnoreCase(device)
                 && ("com.quark.browser".equals(packageName) || "com.tencent.qqmusic".equals(packageName));
     }
+
+    static final int SYNTHETIC_STATUS_BAR_MIN_SDK = 34;
+    static final int SYNTHETIC_STATUS_BAR_INSET_INDEX = 0;
+    /** Matches {@code android.view.WindowInsets.Type.statusBars()} (1 << 0). */
+    static final int INSET_TYPE_STATUS_BARS = 1;
+    /** Matches {@code android.view.WindowInsets.Type.captionBar()} (1 << 2) for fallback diagnostics. */
+    static final int INSET_TYPE_CAPTION_BAR = 1 << 2;
+
+    /**
+     * On VirtualDisplays without a system status bar window ({@code WindowInsets.Type.statusBars()}
+     * top = 0), WeChat ({@code com.tencent.mm}) shifts {@code LauncherUI}'s outer ActionBar to
+     * {@code Y = 0} while its inner conversation list header still offsets by static
+     * {@code status_bar_height} resources, exposing two stacked "微信" top bars across OEMs
+     * (verified on Honor MagicOS and OPPO ColorOS). Enable synthetic task-level {@code statusBars}
+     * inset for {@code com.tencent.mm} on all Android 14+ devices where {@code addInsetsSource} exists.
+     */
+    static boolean needsSyntheticStatusBarInset(String manufacturer, int sdk, String packageName) {
+        return sdk >= SYNTHETIC_STATUS_BAR_MIN_SDK
+                && "com.tencent.mm".equals(packageName);
+    }
+
+    /**
+     * In Honor MagicWindow landscape, WeChat's left {@code LauncherUI} TaskFragment carries a
+     * {@code PORTRAIT} override configuration and reads portrait {@code status_bar_height}
+     * (e.g. 93 px on YLP-W00 vs 78 px landscape; 120 px on HES-W00 vs 80 px landscape).
+     */
+    static boolean prefersPortraitStatusBarInset(String manufacturer, int sdk, String packageName) {
+        return needsSyntheticStatusBarInset(manufacturer, sdk, packageName)
+                && "HONOR".equalsIgnoreCase(manufacturer);
+    }
+
+    static int resolveSyntheticStatusBarTopInset(int currentStatusBarPx, int portraitStatusBarPx, int displayHeight) {
+        return resolveSyntheticStatusBarTopInset(currentStatusBarPx, portraitStatusBarPx, displayHeight, true);
+    }
+
+    static int resolveSyntheticStatusBarTopInset(int currentStatusBarPx, int portraitStatusBarPx,
+                                                 int displayHeight, boolean preferPortrait) {
+        if (displayHeight <= 0) return 0;
+        int current = Math.max(0, currentStatusBarPx);
+        int portrait = Math.max(0, portraitStatusBarPx);
+        int candidate = preferPortrait
+                ? Math.max(current, portrait)
+                : (current > 0 ? current : portrait);
+        if (candidate <= 0) return 0;
+        int maxReasonable = displayHeight / 4;
+        return maxReasonable > 0 ? Math.min(candidate, maxReasonable) : 0;
+    }
+
+    static String insetTypeName(int insetType) {
+        if (insetType == INSET_TYPE_STATUS_BARS) return "statusBars";
+        if (insetType == INSET_TYPE_CAPTION_BAR) return "captionBar";
+        return "type(" + insetType + ")";
+    }
+
+    /**
+     * When a tracked synthetic status-bar inset could not be removed from a live task, never release
+     * the VirtualDisplay if that task would fall back to Display 0 (keep display for retry instead).
+     * If task termination already killed/removed the task ({@code !needsFallbackHandoff}), the dead
+     * task cannot pollute Display 0 and the display may be released safely.
+     */
+    static boolean shouldAbortDisplayReleaseOnInsetFailure(boolean insetCleared, boolean needsFallbackHandoff) {
+        return !insetCleared && needsFallbackHandoff;
+    }
 }

@@ -1,6 +1,9 @@
 package cn.paperfly.workbench;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -70,6 +73,21 @@ public final class LiveTouchQueueTest {
 
         assertEquals(List.of("d7-1"), dropped);
         assertEquals(List.of("d8-1", "d7-2", "d8-2", "d7-3"), executed);
+    }
+
+    @Test public void typedTouchItemsCoalesceAndReturnDroppedEvent() {
+        LiveTouchQueue queue = new LiveTouchQueue(2);
+        Object token = new Object();
+        assertNull(queue.enqueue(LiveTouchQueue.Item.touch(7, true, 1, "m1", token)));
+        assertNull(queue.enqueue(LiveTouchQueue.Item.touch(7, true, 1, "m2", token)));
+        LiveTouchQueue.Item dropped = queue.enqueue(LiveTouchQueue.Item.touch(7, true, 1, "m3", token));
+        assertNotNull(dropped);
+        assertEquals(LiveTouchQueue.KIND_TOUCH, dropped.kind);
+        assertEquals("m1", dropped.payload);
+        assertSame(token, dropped.token);
+        assertEquals(2, queue.size());
+        assertEquals("m2", queue.poll().payload);
+        assertEquals("m3", queue.poll().payload);
     }
 
     private static void drain(LiveTouchQueue queue) {

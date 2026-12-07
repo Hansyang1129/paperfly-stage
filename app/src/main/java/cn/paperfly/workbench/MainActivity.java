@@ -4,6 +4,8 @@ import android.app.*;
 import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -34,6 +36,7 @@ public final class MainActivity extends Activity {
     private boolean recentLoading;
     private final RecentEntry recentEntry=new RecentEntry();
     private WorkspaceLibrary library;
+    private WorkspaceLibrary renderedHomeLibrary;
     private Dialog activeDialog;
     private boolean active,launching,routingStage,autoEntryFallback;
     private boolean waitingForShizukuAtFallback;
@@ -153,6 +156,10 @@ public final class MainActivity extends Activity {
         cancelRoot.setVisibility(waitingRoot?View.VISIBLE:View.GONE);
         home.setVisibility(routing?View.INVISIBLE:View.VISIBLE);
         entryLoading.setVisibility(routing?View.VISIBLE:View.GONE);
+        if(!routing&&library!=null&&renderedHomeLibrary!=library){
+            renderedHomeLibrary=library;
+            home.library(library);
+        }
     }
     private void onRootChanged(RootActivation.Snapshot state){
         if(!active||isFinishing()||isDestroyed())return;
@@ -227,7 +234,11 @@ public final class MainActivity extends Activity {
     }
     private void showLibrary(int generation, WorkspaceLibrary loaded) {
         if(!active||isFinishing()||isDestroyed()||generation!=loadGeneration)return;
-        library=loaded;home.library(loaded);workspaceLoaded=true;updateEnter();
+        library=loaded;workspaceLoaded=true;updateEnter();
+        if(home.getVisibility()==View.VISIBLE&&renderedHomeLibrary!=loaded){
+            renderedHomeLibrary=loaded;
+            home.library(loaded);
+        }
     }
     private void setReloadAppPolicy(ReloadAppPolicy policy) {
         int generation=++loadGeneration;
@@ -288,6 +299,8 @@ public final class MainActivity extends Activity {
             dialog.row(WorkbenchIcon.Kind.APPS,getString(R.string.home_reload_policy),
                     reloadPolicyLabel(library.reloadAppPolicy),true,false,this::reloadPolicyPanel);
         }
+        dialog.row(WorkbenchIcon.Kind.PLUS,getString(R.string.home_qs_tile_title),
+                QuickSettingsTilePolicy.subtitle(Build.VERSION.SDK_INT),true,false,()->{dialog.dismiss();requestAddQuickSettingsTile();});
         String updateSource=UpdateClient.usesGitHub()?"从 GitHub 检查并安装新版本":"从 NAS 检查并安装新版本";
         dialog.row(WorkbenchIcon.Kind.NEXT,"软件更新",updateSource,true,false,()->{dialog.dismiss();startActivity(new Intent(this,SoftwareUpdateActivity.class));});
         dialog.row(WorkbenchIcon.Kind.CHECK,authorized?"连接状态":"激活工作台",authorized?"已连接，可查看激活设置":"在这台平板上完成，无需电脑",true,false,this::openActivation);
@@ -298,6 +311,37 @@ public final class MainActivity extends Activity {
     @Override protected void onStop(){active=false;entryGeneration++;cancelAutoEntryFallback();
         if(rootActivation!=null)rootActivation.unobserve(rootChanged);
         if(shizukuActivation!=null)shizukuActivation.removeListener(shizukuChanged);recentEntry.cancel();super.onStop();}
+    private void requestAddQuickSettingsTile(){
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.TIRAMISU){
+            StatusBarManager manager=getSystemService(StatusBarManager.class);
+            if(manager==null){showQuickSettingsManualGuide();return;}
+            try{
+                manager.requestAddTileService(
+                        new ComponentName(this,WorkbenchTileService.class),
+                        getString(R.string.app_name),
+                        Icon.createWithResource(this,R.drawable.ic_tile_workbench),
+                        getMainExecutor(),
+                        resultCode->{
+                            if(isFinishing()||isDestroyed())return;
+                            int normalized=resultCode==StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED?QuickSettingsTilePolicy.RESULT_TILE_ADDED
+                                    :resultCode==StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED?QuickSettingsTilePolicy.RESULT_TILE_ALREADY_ADDED
+                                    :resultCode==StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED?QuickSettingsTilePolicy.RESULT_TILE_NOT_ADDED:-1;
+                            QuickSettingsTilePolicy.Outcome outcome=QuickSettingsTilePolicy.classifyResult(normalized);
+                            Toast.makeText(this,QuickSettingsTilePolicy.messageFor(outcome),
+                                    outcome==QuickSettingsTilePolicy.Outcome.FAILED?Toast.LENGTH_LONG:Toast.LENGTH_SHORT).show();
+                        });
+            }catch(RuntimeException error){
+                Toast.makeText(this,QuickSettingsTilePolicy.messageFor(QuickSettingsTilePolicy.Outcome.FAILED),Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        showQuickSettingsManualGuide();
+    }
+    private void showQuickSettingsManualGuide(){
+        new AlertDialog.Builder(this).setTitle(R.string.home_qs_tile_title)
+                .setMessage(QuickSettingsTilePolicy.manualGuide())
+                .setPositiveButton("知道了",null).show();
+    }
     private void activation(){new AlertDialog.Builder(this).setTitle("USB 激活一次")
         .setMessage("1. 平板开启 USB 调试，连接电脑并允许调试。\n2. 在电脑运行随安装包提供的激活脚本，或运行：\n\n"+Activation.COMMAND+"\n\n显示已激活后即可拔线使用。设备重启、更新 APK 或服务被系统终止后，需要再次激活。")
         .setPositiveButton("检查激活",(d,w)->controller.refresh()).setNeutralButton("复制命令",(d,w)->getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("USB 激活",Activation.COMMAND))).show();}

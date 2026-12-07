@@ -5,8 +5,10 @@ import android.app.Dialog;
 import android.content.ComponentName;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Outline;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -17,6 +19,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -51,6 +54,19 @@ import java.util.function.Supplier;
 final class AppPanel extends Dialog {
     static final int INK = WorkbenchUi.INK, MUTED = WorkbenchUi.MUTED, ACCENT = WorkbenchUi.ACCENT;
     static final int TILE = Color.rgb(52,59,69);
+
+    private static void applyIconClip(ImageView view) {
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        view.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View target, Outline outline) {
+                int width = target.getWidth();
+                int height = target.getHeight();
+                if (width <= 0 || height <= 0) return;
+                outline.setRoundRect(0, 0, width, height, AppPanelGeometry.iconCornerRadiusPx(width, height));
+            }
+        });
+        view.setClipToOutline(true);
+    }
 
     static final class Item {
         final int id, slot, cardCount, userId;
@@ -94,6 +110,7 @@ final class AppPanel extends Dialog {
     private final LibraryAdapter libraryAdapter = new LibraryAdapter();
     private final SelectedAdapter selectedAdapter = new SelectedAdapter();
     private final WallpaperBackdrop backdrop = new WallpaperBackdrop();
+    private final Drawable iconPlaceholder = new ColorDrawable(WorkbenchUi.FIELD);
     private final Map<String, Item> selectedByKey = new HashMap<>();
     private final Runnable applyPending = this::applyDirectoryUpdates;
     private final ViewTreeObserver.OnPreDrawListener timingDraw = this::reportDraw;
@@ -926,19 +943,24 @@ final class AppPanel extends Dialog {
             View child = list.getChildAt(i);
             if (child instanceof LibraryTile) {
                 LibraryTile tile = (LibraryTile) child;
-                if (key.equals(tile.key)) tile.bindIcon();
+                if (key.equals(tile.key)) tile.bindIcon(true);
             } else if (child instanceof SelectedRow) {
                 SelectedRow row = (SelectedRow) child;
-                if (row.item != null && key.equals(row.item.key)) row.bindIcon();
+                if (row.item != null && key.equals(row.item.key)) row.bindIcon(true);
             }
         }
     }
 
-    private boolean renderIcon(ImageView image, String key, String component, boolean request) {
-        Drawable icon = catalog.icon(key, component, activity.getResources(), request);
-        if (icon == null) image.setImageResource(android.R.drawable.sym_def_app_icon);
-        else image.setImageDrawable(icon);
-        return icon != null;
+    private AppCatalog.IconState renderIcon(ImageView image, String key, String component, boolean request) {
+        AppCatalog.IconLookup lookup = catalog.lookupIcon(key, component, activity.getResources(), request);
+        if (lookup.state == AppCatalog.IconState.READY) {
+            image.setImageDrawable(lookup.drawable);
+        } else if (lookup.state == AppCatalog.IconState.MISSING) {
+            image.setImageResource(android.R.drawable.sym_def_app_icon);
+        } else {
+            image.setImageDrawable(iconPlaceholder);
+        }
+        return lookup.state;
     }
 
     private boolean reportDraw() {
@@ -981,7 +1003,9 @@ final class AppPanel extends Dialog {
         private final View badge;
         private final TextView name;
         private final FrameLayout iconBox;
-        private String component, key;
+        private String component, key, renderedKey;
+        private AppCatalog.IconState renderedState;
+        private int renderedVersion = -1;
         private int userId;
         private boolean hasIcon;
 
@@ -995,6 +1019,7 @@ final class AppPanel extends Dialog {
             if (bounded) setBackground(WorkbenchUi.touch(activity,0,14));
             iconBox = new FrameLayout(activity);
             icon = new ImageView(activity);
+            applyIconClip(icon);
             iconBox.addView(icon,new FrameLayout.LayoutParams(iconSize(),iconSize(),Gravity.CENTER));
             if (bounded) {
                 ImageView check = WorkbenchUi.icon(activity,WorkbenchIcon.Kind.CHECK,WorkbenchUi.ON_ACCENT);
@@ -1028,6 +1053,10 @@ final class AppPanel extends Dialog {
         }
 
         void bind(AppCatalog.Entry entry) {
+            if (!entry.key.equals(key)) {
+                renderedKey = null;
+                renderedState = null;
+            }
             component = entry.component;
             key = entry.key;
             userId = entry.userId;
@@ -1057,7 +1086,21 @@ final class AppPanel extends Dialog {
 
         private int iconBoxSize() { return dp(bounded ? compact ? 44 : 52 : 58); }
 
-        void bindIcon() { hasIcon = renderIcon(icon,key,component,!flinging); }
+        void bindIcon() { bindIcon(false); }
+
+        void bindIcon(boolean force) {
+            if (key == null) return;
+            int version = catalog.iconVersion();
+            if (AppCatalog.shouldSkipIconRebind(force, key.equals(renderedKey), renderedState, renderedVersion, version)) {
+                hasIcon = true;
+                return;
+            }
+            AppCatalog.IconState state = renderIcon(icon, key, component, !flinging);
+            renderedKey = key;
+            renderedState = state;
+            renderedVersion = version;
+            hasIcon = state != AppCatalog.IconState.LOADING;
+        }
 
         private void launchOrChoose() {
             if (!isShowing()) return;
@@ -1090,6 +1133,9 @@ final class AppPanel extends Dialog {
         private final TextView label, detail;
         private final Button up, down, remove;
         private Item item;
+        private String renderedKey;
+        private AppCatalog.IconState renderedState;
+        private int renderedVersion = -1;
 
         SelectedRow() {
             super(activity);
@@ -1100,6 +1146,7 @@ final class AppPanel extends Dialog {
                     : round(TILE,14));
             setLayoutParams(new AbsListView.LayoutParams(-1,dp(bounded ? 60 : 66)));
             icon = new ImageView(activity);
+            applyIconClip(icon);
             int iconDp = bounded ? 36 : 34;
             addView(icon,new LinearLayout.LayoutParams(dp(iconDp),dp(iconDp)));
             LinearLayout words = new LinearLayout(activity);
@@ -1157,6 +1204,10 @@ final class AppPanel extends Dialog {
         }
 
         void bind(Item value, int position) {
+            if (item == null || !value.key.equals(item.key)) {
+                renderedKey = null;
+                renderedState = null;
+            }
             item = value;
             label.setText(item.name);
             detail.setText(detailText());
@@ -1181,7 +1232,18 @@ final class AppPanel extends Dialog {
             return item.primary ? "主卡片" : "侧卡片 " + item.slot;
         }
 
-        void bindIcon() { renderIcon(icon,item.key,item.component,true); }
+        void bindIcon() { bindIcon(false); }
+
+        void bindIcon(boolean force) {
+            if (item == null) return;
+            int version = catalog.iconVersion();
+            if (AppCatalog.shouldSkipIconRebind(force, item.key.equals(renderedKey), renderedState, renderedVersion, version)) {
+                return;
+            }
+            renderedState = renderIcon(icon, item.key, item.component, true);
+            renderedKey = item.key;
+            renderedVersion = version;
+        }
     }
 
     private LinearLayout row() {

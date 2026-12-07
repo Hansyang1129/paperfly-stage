@@ -15,6 +15,7 @@ final class LiveTaskHandoff implements TaskHandoff.Backend {
     private final LiveTaskTransaction transactions;
     private final java.util.Set<Object> focusedTokens=new java.util.HashSet<>();
     private final java.util.Set<Object> pausedInput=new java.util.HashSet<>();
+    private final java.util.Set<Object> topInsetTokens=new java.util.HashSet<>();
     private LiveTaskHandoff()throws Exception{
         tasks = LiveTaskCompat.connect();
         transactions = new LiveTaskTransaction();
@@ -39,16 +40,70 @@ final class LiveTaskHandoff implements TaskHandoff.Backend {
         for (LiveTaskCompat.Root root : tasks.roots(true)) {
             // A focused task is known to be focusable; don't overwrite an unknown task setting.
             if (root.focused && root.token != null) focusedTokens.add(root.token);
+            if (root.token != null && (LiveTaskTransaction.hasTrackedTopInset(root.token)
+                    || (root.baseActivity != null && LiveCanvasPolicy.needsSyntheticStatusBarInset(
+                            android.os.Build.MANUFACTURER,
+                            android.os.Build.VERSION.SDK_INT,
+                            root.baseActivity.getPackageName())))) {
+                topInsetTokens.add(root.token);
+            }
             result.add(new TaskHandoff.Task(root.id, root.displayId, root.userId, root.token));
         }
         return result;
     }
-    @Override public void hide(List<TaskHandoff.Task> tasks)throws Exception{apply(tasks,true,false);}
+    @Override public void hide(List<TaskHandoff.Task> tasks)throws Exception{
+        apply(tasks,true,false);
+        clearSyntheticTopInsets(tasks);
+    }
+    private void clearSyntheticTopInsets(List<TaskHandoff.Task> tasks) throws IllegalStateException {
+        if(topInsetTokens.isEmpty())return;
+        int insetType=LiveTaskTransaction.defaultStatusBarsInsetType();
+        Object owner=LiveTaskTransaction.sharedInsetsOwner();
+        for(TaskHandoff.Task task:tasks){
+            if(task.token!=null&&topInsetTokens.contains(task.token)){
+                boolean tracked=LiveTaskTransaction.hasTrackedTopInset(task.token);
+                boolean cleared=transactions.clearTaskTopInset(
+                        task.token,
+                        owner,
+                        LiveCanvasPolicy.SYNTHETIC_STATUS_BAR_INSET_INDEX,
+                        insetType,
+                        task.display,
+                        task.id);
+                if(!cleared){
+                    cleared=transactions.clearTaskTopInset(
+                            task.token,
+                            owner,
+                            LiveCanvasPolicy.SYNTHETIC_STATUS_BAR_INSET_INDEX,
+                            insetType,
+                            task.display,
+                            task.id);
+                }
+                if(cleared){
+                    topInsetTokens.remove(task.token);
+                }else if(tracked){
+                    throw new IllegalStateException("交还物理屏前未能清除任务顶部状态栏占位 task=" + task.id);
+                }
+            }
+        }
+    }
     @Override public void moveToMain(TaskHandoff.Task task)throws Exception{
         // Resolve immediately before moving; a stale task ID alone is not authority.
         LiveTaskCompat.Root current=find(task);
         if(current==null)return;
         if(current.displayId!=task.display||current.userId!=task.user)throw new IllegalStateException("交还前任务归属已变化");
+        if(current.token!=null&&LiveTaskTransaction.hasTrackedTopInset(current.token)){
+            boolean cleared=transactions.clearTaskTopInset(
+                    current.token,
+                    LiveTaskTransaction.sharedInsetsOwner(),
+                    LiveCanvasPolicy.SYNTHETIC_STATUS_BAR_INSET_INDEX,
+                    LiveTaskTransaction.defaultStatusBarsInsetType(),
+                    current.displayId,
+                    current.id);
+            if(!cleared){
+                throw new IllegalStateException("交还物理屏前未能清除任务顶部状态栏占位 task=" + current.id);
+            }
+            topInsetTokens.remove(current.token);
+        }
         tasks.moveRootToDisplay(current,0);
         current=find(task);
         if(current!=null&&current.displayId!=0)throw new IllegalStateException("系统未交还应用任务");

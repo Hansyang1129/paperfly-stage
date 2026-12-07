@@ -320,7 +320,7 @@ public final class WirelessActivationActivity extends Activity implements Wirele
         if(navigatingHome)return;
         navigatingHome=true;startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));finish();
     }
-    @Override protected void onStart(){super.onStart();rootActivation.observe(rootChanged);shizukuActivation.addListener(shizukuChanged);activation.discover(this,true);activation.observe(this);}
+    @Override protected void onStart(){super.onStart();rootActivation.observe(rootChanged);shizukuActivation.addListener(shizukuChanged);activation.discover(this,!ActivationHost.ready());activation.observe(this);}
     @Override protected void onStop(){rootActivation.unobserve(rootChanged);shizukuActivation.removeListener(shizukuChanged);activation.unobserve(this);activation.discover(this,false);super.onStop();}
     @Override public void changed(WirelessActivation.Snapshot state){
         RootActivation.Snapshot root=rootActivation.snapshot();
@@ -331,6 +331,7 @@ public final class WirelessActivationActivity extends Activity implements Wirele
         boolean nativeBusy=state.busy||root.busy;
         boolean busy=nativeBusy||shizukuBusy;
         boolean ready=state.ready&&!busy;
+        if(resumed)activation.discover(this,!ready);
         boolean firstPairing=ActivationPresentation.firstPairing(state.paired,state.ready);
         applyPairingLayout(firstPairing);
         statusHeadline.setText(ready?"连接已就绪":shizukuBusy?"正在处理连接":nativeBusy?"正在连接":firstPairing?"首次使用，先完成一次配对":"还需要一次连接");

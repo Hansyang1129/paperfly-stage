@@ -67,19 +67,21 @@ public final class StageMenuPresentationTest {
     @Test public void workspaceRowsContainOnlyRemainingCommandsWithoutDuplicates() {
         StageMenuPresentation presentation=new StageMenuPresentation(true,false,false,true);
         assertEquals(Arrays.asList(StageMenuPresentation.Command.TOGGLE_RAIL,StageMenuPresentation.Command.KEEP_SCREEN_ON,
-                StageMenuPresentation.Command.DOCK_SETTINGS,
+                StageMenuPresentation.Command.POWER_OVERLAY,StageMenuPresentation.Command.DOCK_SETTINGS,
                 StageMenuPresentation.Command.APP_COMBINATIONS,StageMenuPresentation.Command.SHORTCUTS),
                 commands(presentation.workspaceRows()));
         assertEquals("隐藏侧栏",row(presentation,StageMenuPresentation.Command.TOGGLE_RAIL).label);
         for(StageMenuPresentation.Row row:presentation.workspaceRows()) {
-            assertEquals(row.command==StageMenuPresentation.Command.KEEP_SCREEN_ON,row.toggle);
+            assertEquals(row.command==StageMenuPresentation.Command.KEEP_SCREEN_ON
+                    ||row.command==StageMenuPresentation.Command.POWER_OVERLAY,row.toggle);
         }
 
         StageMenuPresentation hidden=new StageMenuPresentation(true,false,false,true,true,true,false,false,false,true);
         assertEquals("显示侧栏",row(hidden,StageMenuPresentation.Command.TOGGLE_RAIL).label);
 
         StageMenuPresentation parallel=new StageMenuPresentation(true,false,false,false,false,false,true,false,false,true);
-        assertEquals(Arrays.asList(StageMenuPresentation.Command.KEEP_SCREEN_ON,StageMenuPresentation.Command.DOCK_SETTINGS,
+        assertEquals(Arrays.asList(StageMenuPresentation.Command.KEEP_SCREEN_ON,StageMenuPresentation.Command.POWER_OVERLAY,
+                StageMenuPresentation.Command.DOCK_SETTINGS,
                 StageMenuPresentation.Command.APP_COMBINATIONS,StageMenuPresentation.Command.SHORTCUTS),
                 commands(parallel.workspaceRows()));
     }
@@ -90,6 +92,17 @@ public final class StageMenuPresentationTest {
         StageMenuPresentation.Row offRow=row(off,StageMenuPresentation.Command.KEEP_SCREEN_ON);
         StageMenuPresentation.Row onRow=row(on,StageMenuPresentation.Command.KEEP_SCREEN_ON);
         assertEquals("屏幕常亮",offRow.label);
+        assertTrue(offRow.toggle);
+        assertFalse(offRow.checked);
+        assertTrue(onRow.checked);
+    }
+
+    @Test public void powerOverlayWorkspaceRowReflectsToggleState() {
+        StageMenuPresentation off=new StageMenuPresentation(true,false,false,false,true,true,false,false,false,false,false);
+        StageMenuPresentation on=new StageMenuPresentation(true,false,false,false,true,true,false,false,false,false,true);
+        StageMenuPresentation.Row offRow=row(off,StageMenuPresentation.Command.POWER_OVERLAY);
+        StageMenuPresentation.Row onRow=row(on,StageMenuPresentation.Command.POWER_OVERLAY);
+        assertEquals("功耗浮标",offRow.label);
         assertTrue(offRow.toggle);
         assertFalse(offRow.checked);
         assertTrue(onRow.checked);

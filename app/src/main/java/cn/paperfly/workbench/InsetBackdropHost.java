@@ -10,11 +10,13 @@ import android.widget.FrameLayout;
 /** One edge-to-edge background; only the live scene is inset around visible system controls. */
 final class InsetBackdropHost extends FrameLayout {
     final StageScene scene;
-    private boolean fullscreen,avoidIme;
+    private boolean fullscreen,avoidIme,insetsApplied,marginLayoutPending;
+    private Runnable onSceneLayoutSettled;
 
     InsetBackdropHost(Context context){
         super(context);scene=new StageScene(context);
         addView(scene,new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));
+        applyCurrentWindowMetricsInsets();
         setOnApplyWindowInsetsListener((view,insets)->{positionScene(insets);return insets;});
     }
 
@@ -25,12 +27,37 @@ final class InsetBackdropHost extends FrameLayout {
         return top == safe.top ? safe : Insets.of(safe.left, top, safe.right, safe.bottom);
     }
 
+    void setOnSceneLayoutSettled(Runnable listener){onSceneLayoutSettled=listener;}
+
+    boolean isMarginLayoutPending(){return marginLayoutPending;}
+
+    boolean isSceneReady(){
+        return StageReenterPolicy.isSceneReadyForConnect(
+                scene.getWidth(),scene.getHeight(),fullscreen,insetsApplied,marginLayoutPending);
+    }
+
     void avoidIme(){avoidIme=true;requestApplyInsets();}
 
     void fullscreen(boolean value){
         fullscreen=value;
-        WindowInsets insets=getRootWindowInsets();if(insets!=null)positionScene(insets);
+        if(value&&!avoidIme){
+            positionScene(null);
+        }else{
+            WindowInsets insets=getRootWindowInsets();
+            if(insets==null)insets=currentWindowMetricsInsets();
+            if(insets!=null)positionScene(insets);
+        }
         requestApplyInsets();
+    }
+
+    private WindowInsets currentWindowMetricsInsets(){
+        WindowManager wm=getContext().getSystemService(WindowManager.class);
+        return wm==null?null:wm.getCurrentWindowMetrics().getWindowInsets();
+    }
+
+    private void applyCurrentWindowMetricsInsets(){
+        WindowInsets insets=currentWindowMetricsInsets();
+        if(insets!=null)positionScene(insets);
     }
 
     private void positionScene(WindowInsets insets){
@@ -38,6 +65,7 @@ final class InsetBackdropHost extends FrameLayout {
         if(fullscreen){
             safe=Insets.NONE;
         }else{
+            if(insets==null)return;
             WindowManager wm=getContext().getSystemService(WindowManager.class);
             int w,h;
             if(wm!=null){
@@ -48,9 +76,21 @@ final class InsetBackdropHost extends FrameLayout {
             }
             safe=safeInsets(insets,w,h,getResources().getDisplayMetrics().density);
         }
-        if(avoidIme)safe=Insets.max(safe,insets.getInsets(WindowInsets.Type.ime()));
+        if(avoidIme&&insets!=null)safe=Insets.max(safe,insets.getInsets(WindowInsets.Type.ime()));
+        insetsApplied=true;
         LayoutParams layout=(LayoutParams)scene.getLayoutParams();
         if(layout.leftMargin==safe.left&&layout.topMargin==safe.top&&layout.rightMargin==safe.right&&layout.bottomMargin==safe.bottom)return;
-        layout.setMargins(safe.left,safe.top,safe.right,safe.bottom);scene.setLayoutParams(layout);
+        layout.setMargins(safe.left,safe.top,safe.right,safe.bottom);
+        marginLayoutPending=true;
+        scene.setLayoutParams(layout);
+    }
+
+    @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
+        super.onLayout(changed,left,top,right,bottom);
+        if(marginLayoutPending){
+            marginLayoutPending=false;
+            Runnable listener=onSceneLayoutSettled;
+            if(listener!=null)post(listener);
+        }
     }
 }

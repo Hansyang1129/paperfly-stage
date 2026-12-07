@@ -3,8 +3,14 @@ package cn.paperfly.workbench;
 final class AppPanelGeometry {
     static final float PHONE_MAX_WIDTH_DP = 600f;
     static final float COMPACT_PANEL_WIDTH_DP = 440f;
+    static final float ICON_CORNER_RATIO = 0.225f;
 
     private AppPanelGeometry() {}
+
+    static float iconCornerRadiusPx(int width, int height) {
+        int side = Math.min(width, height);
+        return side <= 0 ? 0f : side * ICON_CORNER_RATIO;
+    }
 
     static boolean isPhonePortrait(int safeWidth, int safeHeight, float density) {
         return density > 0f && safeHeight > safeWidth && safeWidth / density < PHONE_MAX_WIDTH_DP;

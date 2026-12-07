@@ -24,6 +24,20 @@ final class StagePresentation {
         return !alreadyPrepared&&!externalPicker&&!parkSurfaces
                 &&reclaimTasksAfterStop(ending,started,changingConfigurations);
     }
+    /**
+     * Screen-off stops StageActivity without onUserLeaveHint. Pausing active tasks in place avoids
+     * un-hiding every rail app and migrating all N tasks to Display 0 and back on every lock/unlock.
+     */
+    static boolean shouldPauseForScreenOff(boolean ending,boolean started,boolean changingConfigurations,
+            boolean externalPicker,boolean alreadyPrepared,boolean parkSurfaces,boolean interactive) {
+        return !interactive&&shouldPrepareBackgroundHandoff(
+                ending,started,changingConfigurations,externalPicker,alreadyPrepared,parkSurfaces);
+    }
+    static boolean shouldSnapshotOnStop(boolean ending,boolean started,boolean changingConfigurations,
+            boolean externalPicker,boolean alreadyPrepared,boolean parkSurfaces,boolean interactive) {
+        return interactive&&shouldPrepareBackgroundHandoff(
+                ending,started,changingConfigurations,externalPicker,alreadyPrepared,parkSurfaces);
+    }
     boolean immersive() { return workspaceFullscreen; }
     boolean showsDock() { return !workspaceFullscreen; }
     boolean parallelMode() { return parallelMode; }
