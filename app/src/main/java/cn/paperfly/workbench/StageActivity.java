@@ -4478,6 +4478,8 @@ public final class StageActivity extends Activity {
                         ()->withDockWindow(item.id,this::newInstance)));
                 if(card.apps.size()>1)actions.add(new DockPopover.Action(WorkbenchIcon.Kind.SPLIT,"移出分屏组",false,
                         ()->withDockWindow(item.id,window->{if(slots.detach(window.id))groupChanged();})));
+                actions.add(new DockPopover.Action(WorkbenchIcon.Kind.LIVE,"重启窗口",false,
+                        ()->withDockWindow(item.id,this::restartWindow)));
                 actions.add(new DockPopover.Action(WorkbenchIcon.Kind.CLOSE,"关闭此窗口",true,
                         ()->withDockWindow(item.id,this::remove)));
             }
@@ -4943,9 +4945,16 @@ public final class StageActivity extends Activity {
         });}
     }
     private void retryWindow(AppWindow w){retryWindow(w,true);}
-    private void retryWindow(AppWindow w,boolean prioritize){
+    private void retryWindow(AppWindow w,boolean prioritize){retryWindow(w,prioritize,false);}
+    /** Restart reuses the failed-window path on a healthy window: release the live display first. */
+    private void restartWindow(AppWindow w){
+        if(ending||w.removed||w.retrying)return;
+        w.cancelTouch();
+        retryWindow(w,true,true);
+    }
+    private void retryWindow(AppWindow w,boolean prioritize,boolean restart){
         if(ending||w.removed||w.activeSurface==null||w.retrying||!w.available)return;
-        if(w.failed&&w.display>=0&&service!=null){w.retrying=true;IWorkbenchService remote=service;int display=w.display;
+        if((w.failed||restart)&&w.display>=0&&service!=null){w.retrying=true;IWorkbenchService remote=service;int display=w.display;
             worker.execute(()->{boolean closed=false;try{closed=!"会话已结束".equals(remote.closeLiveWindow(display,session));}catch(Exception ignored){}boolean completed=closed;
                 main.post(()->{
                     w.retrying=false;
