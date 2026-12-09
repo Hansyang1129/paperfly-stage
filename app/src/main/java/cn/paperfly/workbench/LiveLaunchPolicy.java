@@ -13,8 +13,12 @@ final class LiveLaunchPolicy {
     private static final int ACTIVITY_TYPE_STANDARD = 1;
     private static final int MAX_AOSP_WINDOWING_MODE = 6;
     static final int LAUNCH_TIMEOUT_SECONDS = 18;
-    static final int SETTLE_MAX_ATTEMPTS = 15;
+    static final int SETTLE_MAX_ATTEMPTS = 25;
+    static final int RESUMED_SETTLE_MAX_ATTEMPTS = 8;
     static final long SETTLE_INTERVAL_MS = 80L;
+    static final int MOVE_SETTLE_MAX_ATTEMPTS = 6;
+    static final long MOVE_SETTLE_INTERVAL_MS = 60L;
+    static final String DEFAULT_OPEN_FAILURE_MESSAGE = "暂时无法打开 · 点按重试";
 
     enum RecentDecision {
         RESUME,
@@ -53,7 +57,9 @@ final class LiveLaunchPolicy {
         }
         return lower.contains("magic-window")
                 || lower.contains("magic_window")
-                || lower.contains("magicwindow");
+                || lower.contains("magicwindow")
+                || lower.contains("parallel")
+                || lower.contains("embedded");
     }
 
     static boolean isResumableFullscreenWindowingMode(int windowingMode, String windowingModeName) {
@@ -108,11 +114,33 @@ final class LiveLaunchPolicy {
         if (matched.isolatedTarget) {
             return RecentDecision.RESUME;
         }
-        // Only reject as system split/freeform when the task is genuinely active on display 0.
-        if (matched.displayId == 0) {
+        // Only reject as system split/freeform when the task is genuinely visible on display 0.
+        // Background tasks left in vendor parallel-window, freeform, or mini-window modes are not
+        // actively occupying display 0; falling back to cold launch lets ActivityStarter cleanly
+        // move or relaunch them onto the owned virtual display in fullscreen mode.
+        if (matched.displayId == 0 && matched.visible) {
             return RecentDecision.REJECT_SYSTEM_MULTI_WINDOW;
         }
         return RecentDecision.FALLBACK_COLD_LAUNCH;
+    }
+
+    /**
+     * Map an internal launch failure detail string to a concise, actionable card status message.
+     */
+    static String userMessageForFailure(String detail) {
+        if (detail == null || detail.isEmpty()) return DEFAULT_OPEN_FAILURE_MESSAGE;
+        if (detail.contains("系统分屏或小窗")) return "请先退出系统分屏或小窗 · 点按重试";
+        if (detail.contains("物理主屏(display 0)")) return "应用跳回主屏 · 点按重试";
+        if (detail.contains("Permission Denial")) return "受系统权限限制 · 无法打开";
+        if (detail.contains("命令超时")) return "启动超时 · 点按重试";
+        if (detail.contains("DeadObjectException") || detail.contains("RemoteException")) {
+            return "服务已断开 · 返回首页重连";
+        }
+        if (detail.contains("工作台任务已变化") || detail.contains("工作台已暂离")) {
+            return "请回到工作台 · 点按重试";
+        }
+        if (detail.contains("此应用入口不可用")) return "应用入口暂不可用 · 点按重试";
+        return DEFAULT_OPEN_FAILURE_MESSAGE;
     }
 
     /**
@@ -132,23 +160,49 @@ final class LiveLaunchPolicy {
     }
 
     /**
+     * Returns true when {@code error} or any cause in its chain is a {@link SecurityException},
+     * including exceptions wrapped by reflective calls such as {@code InvocationTargetException}.
+     */
+    static boolean isSecurityFailure(Throwable error) {
+        Throwable cursor = error;
+        int depth = 0;
+        while (cursor != null && depth < 16) {
+            if (cursor instanceof SecurityException) return true;
+            cursor = cursor.getCause();
+            depth++;
+        }
+        return false;
+    }
+
+    /**
      * Produce a concise diagnostic string when the expected package never arrived on targetDisplay.
      */
     static String describeMissingTask(String packageName, int targetUser, int targetDisplay,
                                       List<RootSnapshot> liveRoots) {
-        if (liveRoots != null) {
-            for (RootSnapshot root : liveRoots) {
+        return describeMissingTask(packageName, targetUser, targetDisplay, null, liveRoots);
+    }
+
+    /**
+     * Produce a concise diagnostic string when the expected package never arrived on targetDisplay,
+     * comparing against {@code beforeRoots} when available so unchanged pre-existing tasks on
+     * display 0 or other displays are not misreported as having escaped during this launch.
+     */
+    static String describeMissingTask(String packageName, int targetUser, int targetDisplay,
+                                      List<RootSnapshot> beforeRoots, List<RootSnapshot> afterRoots) {
+        if (afterRoots != null) {
+            for (RootSnapshot root : afterRoots) {
                 if (root.userId != targetUser) continue;
                 boolean baseMatch = packageName.equals(root.basePackage);
                 boolean topMatch = packageName.equals(root.topPackage);
                 if ((baseMatch || topMatch) && root.displayId != targetDisplay) {
+                    if (!isEscapedAfterLaunch(root, beforeRoots)) continue;
                     if (root.displayId == 0) {
                         return "此应用跳转到物理主屏(display 0)，未进入工作台显示器，已撤销窗口";
                     }
                     return "此应用跳转到其他显示器(display " + root.displayId + ")，未进入工作台显示器，已撤销窗口";
                 }
             }
-            for (RootSnapshot root : liveRoots) {
+            for (RootSnapshot root : afterRoots) {
                 if (root.displayId == targetDisplay && root.userId == targetUser && root.basePackage != null
                         && !packageName.equals(root.basePackage)) {
                     return "此应用在目标显示器被跨包中转至 " + root.basePackage + "，已撤销窗口";
@@ -156,5 +210,18 @@ final class LiveLaunchPolicy {
             }
         }
         return "此应用未进入工作台显示器，已撤销窗口";
+    }
+
+    private static boolean isEscapedAfterLaunch(RootSnapshot after, List<RootSnapshot> beforeRoots) {
+        if (beforeRoots == null) {
+            return after.visible;
+        }
+        for (RootSnapshot before : beforeRoots) {
+            if (before.id == after.id && before.displayId == after.displayId) {
+                // Only treat a pre-existing task on the same display as an escape if it became visible.
+                return after.visible && !before.visible;
+            }
+        }
+        return true;
     }
 }

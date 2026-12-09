@@ -22,6 +22,7 @@ final class ViewportPlanner {
     private static final int TABLET_BREAKPOINT_DP = 600;
     private static final int TABLET_RESCUE_FLOOR_DP = 500;
     private static final float TABLET_RESCUE_MIN_DPI_FACTOR = 0.82f;
+    private static final float STABILIZE_MIN_DENSITY_RATIO = TABLET_RESCUE_MIN_DPI_FACTOR;
     private static final int PORTRAIT_WINDOW_MIN_WIDTH_DP = 375;
     private static final int PORTRAIT_WINDOW_SAFE_HEIGHT_DP = 560;
     private static final int FULL_PORTRAIT_MIN_HEIGHT_DP = 520;
@@ -226,14 +227,27 @@ final class ViewportPlanner {
      *
      * <p>Density is allowed to change when:
      * <ul>
-     *   <li>the user explicitly updated the app's display profile (content scale/mode); or</li>
-     *   <li>keeping the previous density would crush a narrowed or shortened pane below the
+     *   <li>the user explicitly updated the app's display profile (content scale/mode);</li>
+     *   <li>keeping a higher previous density would crush a narrowed or shortened pane below the
      *       readability width floor ({@code 360dp}) or vertical logical height floor
      *       ({@code 520dp} portrait / {@code 380dp} landscape / {@code 560dp} portrait-compat),
-     *       preserving normal phone landscape and stacked-split presentation.</li>
+     *       preserving normal phone landscape and stacked-split presentation;</li>
+     *   <li>keeping a lower previous density on a phone ({@code sw < 600dp}) would push a
+     *       phone-sized pane across the {@code sw600dp} tablet breakpoint (triggering unintended
+     *       tablet layouts and tiny text); or</li>
+     *   <li>keeping a lower previous density falls below the comfortable density corridor
+     *       ({@code < 0.82x} of {@code planned.density}), except during tablet split-neighbor
+     *       expansion where preserving the existing density avoids unnecessary relaunches.</li>
      * </ul>
      */
-    static CanvasSize stabilizeDensity(CanvasSize planned, int previousDensity, boolean allowDensityChange) {
+    static CanvasSize stabilizeDensity(
+            CanvasSize planned,
+            int previousDensity,
+            boolean allowDensityChange,
+            boolean preserveExpansionDensity,
+            int deviceWidth,
+            int deviceHeight,
+            int displayDensity) {
         if (planned == null || allowDensityChange || previousDensity < 100) return planned;
         int clampedPrevious = clampDpi(previousDensity);
         if (planned.density == clampedPrevious) return planned;
@@ -243,6 +257,21 @@ final class ViewportPlanner {
                     : (planned.height >= planned.width ? FULL_PORTRAIT_MIN_HEIGHT_DP : FULL_LANDSCAPE_MIN_HEIGHT_DP);
             if (planned.width * 160 / clampedPrevious < 360
                     || planned.height * 160 / clampedPrevious < minHeightDp) {
+                return planned;
+            }
+        } else {
+            int deviceSmallestDp = deviceWidth > 0 && deviceHeight > 0 && displayDensity > 0
+                    ? Math.min(deviceWidth, deviceHeight) * 160 / Math.max(100, displayDensity)
+                    : 0;
+            boolean phoneDevice = deviceSmallestDp > 0 && deviceSmallestDp < TABLET_BREAKPOINT_DP;
+            int minPaneEdge = Math.min(planned.width, planned.height);
+            int plannedSmallestDp = minPaneEdge * 160 / Math.max(100, planned.density);
+            int previousSmallestDp = minPaneEdge * 160 / clampedPrevious;
+            if (phoneDevice && plannedSmallestDp < TABLET_BREAKPOINT_DP && previousSmallestDp >= TABLET_BREAKPOINT_DP) {
+                return planned;
+            }
+            boolean keepForTabletExpansion = preserveExpansionDensity && !phoneDevice;
+            if (!keepForTabletExpansion && clampedPrevious < Math.round(planned.density * STABILIZE_MIN_DENSITY_RATIO)) {
                 return planned;
             }
         }

@@ -797,6 +797,70 @@ public class WorkspaceRepositoryTest {
         assertThrows(IOException.class, () -> new WorkspaceRepository(disk).load());
     }
 
+    @Test public void schema21MigratesImeWidthCompatPersistsIsolatesRecipesAndProtectsCorruptValues() throws Exception {
+        WorkspaceLibrary seed = codec.migrateLegacy("[\"a/.Main\",\"b/.Main\"]");
+        WorkspaceDefinition savedRecipe = seed.current.named("saved-ime", "办公");
+        String encoded = codec.encode(seed.withSaved(Collections.singletonList(savedRecipe)));
+        JSONObject schema21 = cn.paperfly.workbench.LegacyWorkspaceFixture.downgrade(new JSONObject(encoded), 21);
+        assertFalse(schema21.has("imeWidthCompat"));
+
+        Disk disk = new Disk();
+        disk.document = schema21.toString();
+        WorkspaceRepository repo = new WorkspaceRepository(disk);
+        WorkspaceLibrary migrated = repo.load();
+        assertTrue(migrated.imeWidthCompat.isEmpty());
+        assertEquals(cn.paperfly.workbench.model.ImeWidthCompatChoice.AUTO,
+                migrated.imeWidthCompat("com.baidu.input_hihonor"));
+        assertEquals(WorkspaceCodec.SCHEMA_VERSION, new JSONObject(disk.document).getInt("schemaVersion"));
+
+        WorkspaceLibrary updated = repo.setImeWidthCompat(
+                "com.samsung.android.honeyboard", cn.paperfly.workbench.model.ImeWidthCompatChoice.ALIGN_WIDTH);
+        assertEquals(savedRecipe.id, updated.saved.get(0).id);
+        assertEquals(2, updated.saved.get(0).cards.size());
+        repo.setImeWidthCompat("com.baidu.input_hihonor", cn.paperfly.workbench.model.ImeWidthCompatChoice.NATIVE_1_1);
+
+        WorkspaceLibrary reopened = new WorkspaceRepository(disk).load();
+        assertEquals(cn.paperfly.workbench.model.ImeWidthCompatChoice.ALIGN_WIDTH,
+                reopened.imeWidthCompat("com.samsung.android.honeyboard"));
+        assertEquals(cn.paperfly.workbench.model.ImeWidthCompatChoice.NATIVE_1_1,
+                reopened.imeWidthCompat("com.baidu.input_hihonor"));
+        assertEquals(cn.paperfly.workbench.model.ImeWidthCompatChoice.AUTO,
+                reopened.imeWidthCompat("com.tencent.wetype"));
+
+        // Write failure retains previous committed state and allows retry.
+        String committed = disk.document;
+        disk.fail = true;
+        assertThrows(IOException.class, () -> repo.setImeWidthCompat(
+                "com.samsung.android.honeyboard", cn.paperfly.workbench.model.ImeWidthCompatChoice.AUTO));
+        assertEquals(committed, disk.document);
+        disk.fail = false;
+
+        // Setting back to AUTO removes the entry from storage cleanly.
+        repo.setImeWidthCompat("com.samsung.android.honeyboard", cn.paperfly.workbench.model.ImeWidthCompatChoice.AUTO);
+        WorkspaceLibrary reset = new WorkspaceRepository(disk).load();
+        assertFalse(reset.imeWidthCompat.containsKey("com.samsung.android.honeyboard"));
+        assertEquals(cn.paperfly.workbench.model.ImeWidthCompatChoice.NATIVE_1_1,
+                reset.imeWidthCompat("com.baidu.input_hihonor"));
+
+        // Invalid or missing imeWidthCompat in schema 22 must fail without overwriting original data.
+        String validDoc = disk.document;
+        JSONObject missing = new JSONObject(validDoc);
+        missing.remove("imeWidthCompat");
+        for (String malformed : Arrays.asList(
+                missing.toString(),
+                new JSONObject(validDoc).put("imeWidthCompat", "ALIGN_WIDTH").toString(),
+                new JSONObject(validDoc).put("imeWidthCompat", new JSONObject().put("com.example.ime", "BOGUS")).toString(),
+                new JSONObject(validDoc).put("imeWidthCompat", new JSONObject().put("com.example.ime", 1)).toString(),
+                new JSONObject(validDoc).put("imeWidthCompat", new JSONObject().put("bad/.pkg", "ALIGN_WIDTH")).toString())) {
+            Disk corruptDisk = new Disk();
+            corruptDisk.document = malformed;
+            WorkspaceRepository corruptRepo = new WorkspaceRepository(corruptDisk);
+            assertThrows(IOException.class, corruptRepo::load);
+            assertEquals(malformed, corruptDisk.document);
+            assertEquals(0, corruptDisk.writes);
+        }
+    }
+
     private WorkspaceStyle withCardMode(WorkspaceStyle value,int mode){
         return new WorkspaceStyle(value.backgroundStart,value.backgroundMiddle,value.backgroundEnd,value.portraitRailDp,value.landscapeRailDp,
                 value.maxRailFraction,value.railRight,mode,value.primaryScale,value.backgroundUri,value.aspectRatio,value.wallpaperBackground);

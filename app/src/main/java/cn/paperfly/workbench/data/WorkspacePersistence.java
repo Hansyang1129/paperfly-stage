@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import cn.paperfly.workbench.model.AppDisplayProfile;
+import cn.paperfly.workbench.model.ImeWidthCompatChoice;
 import cn.paperfly.workbench.model.MenuPreferences;
 import cn.paperfly.workbench.model.ReloadAppPolicy;
 import cn.paperfly.workbench.model.WorkspaceDefinition;
@@ -86,6 +87,10 @@ public final class WorkspacePersistence {
     public void setDisplayProfile(String packageName, AppDisplayProfile profile,
                                   Consumer<WorkspaceLibrary> done, Consumer<String> failed) {
         submit(() -> repository.setDisplayProfile(packageName, profile), done, failed);
+    }
+    public void setImeWidthCompat(String packageName, ImeWidthCompatChoice choice,
+                                  Consumer<WorkspaceLibrary> done, Consumer<String> failed) {
+        submit(() -> repository.setImeWidthCompat(packageName, choice), done, failed);
     }
     public void setAutoImportRecentApps(boolean enabled, Consumer<WorkspaceLibrary> done, Consumer<String> failed) {
         submit(() -> repository.setAutoImportRecentApps(enabled), done, failed);

@@ -19,6 +19,9 @@ import java.util.Set;
 /** Shell-side adapter. No arbitrary intents, task IDs or commands are accepted from the client. */
 @SuppressLint({"PrivateApi","BlockedPrivateApi"})
 final class RecentTaskAccess {
+    static final class ActiveMultiWindowException extends IllegalStateException {
+        ActiveMultiWindowException(String message) { super(message); }
+    }
     private final Context context;
     private final int ownerUser;
     RecentTaskAccess(Context context,int ownerUid){this.context=context;ownerUser=ownerUid/100000;}
@@ -110,7 +113,7 @@ final class RecentTaskAccess {
                 continue;
             }
             if (decision == LiveLaunchPolicy.RecentDecision.REJECT_SYSTEM_MULTI_WINDOW) {
-                throw new IllegalStateException("请先退出该应用的系统分屏或小窗，再加入工作台");
+                throw new ActiveMultiWindowException("请先退出该应用的系统分屏或小窗，再加入工作台");
             }
             LiveTaskCompat.Root standalone = findStandalone(liveRoots, component, id, targetUser);
             if (standalone == null) continue;
@@ -215,16 +218,9 @@ final class RecentTaskAccess {
                 if (moveThroughDisplay) {
                     tasks.moveRootToDisplay(fresh, targetDisplay);
                     if (area != null || transitionReveal) {
-                        boolean arrived = false;
-                        for (LiveTaskCompat.Root root : tasks.rootsOnDisplay(targetDisplay)) {
-                            if (root.id == taskId && root.userId == targetUser && token.equals(root.token)
-                                    && root.baseActivity != null
-                                    && component.getPackageName().equals(root.baseActivity.getPackageName())) {
-                                arrived = true;
-                                break;
-                            }
+                        if (!awaitTaskArrival(tasks, targetDisplay, taskId, targetUser, token, component)) {
+                            throw new IllegalStateException("归位后无法核实应用任务");
                         }
-                        if (!arrived) throw new IllegalStateException("归位后无法核实应用任务");
                         if (area != null) area.attach(token);
                     }
                 } else {
@@ -277,15 +273,9 @@ final class RecentTaskAccess {
                     // root to our area, so ZUXOS can update its per-display window decorations.
                     tasks.moveRootToDisplay(fresh,display);
                     if (area != null || transitionReveal) {
-                        boolean arrived=false;
-                        for(LiveTaskCompat.Root root:tasks.rootsOnDisplay(display)){
-                            if(root.id==id&&root.userId==targetUser&&token.equals(root.token)
-                                    &&root.baseActivity!=null&&component.getPackageName().equals(root.baseActivity.getPackageName())){
-                                arrived=true;
-                                break;
-                            }
+                        if (!awaitTaskArrival(tasks, display, id, targetUser, token, component)) {
+                            throw new IllegalStateException("移动后无法核实后台任务");
                         }
-                        if(!arrived)throw new IllegalStateException("移动后无法核实后台任务");
                         if (area != null) area.attach(token);
                     }
                 }else area.attach(token);
@@ -363,5 +353,30 @@ final class RecentTaskAccess {
             standalone = root;
         }
         return standalone;
+    }
+
+    private static boolean awaitTaskArrival(LiveTaskCompat tasks, int targetDisplay, int taskId,
+                                            int targetUser, Object token, ComponentName component)
+            throws Exception {
+        LiveTaskCompat.Root arrived = LiveLaunchPolicy.awaitRoot(
+                new LiveLaunchPolicy.SettleBackend<LiveTaskCompat.Root>() {
+                    @Override public LiveTaskCompat.Root pollOnce() throws Exception {
+                        for (LiveTaskCompat.Root root : tasks.rootsOnDisplay(targetDisplay)) {
+                            if (root.id == taskId && root.userId == targetUser && token.equals(root.token)
+                                    && root.baseActivity != null
+                                    && component.getPackageName().equals(root.baseActivity.getPackageName())) {
+                                return root;
+                            }
+                        }
+                        return null;
+                    }
+
+                    @Override public void sleep(long millis) {
+                        android.os.SystemClock.sleep(millis);
+                    }
+                },
+                LiveLaunchPolicy.MOVE_SETTLE_MAX_ATTEMPTS,
+                LiveLaunchPolicy.MOVE_SETTLE_INTERVAL_MS);
+        return arrived != null;
     }
 }
