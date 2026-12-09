@@ -79,6 +79,7 @@ final class LiveActivityLayout {
         final Method sourceSize;
         Method sourceGetType;
         Method sourceIsVisible;
+        Object sourceGetFrame;
 
         InsetsReflection(Class<?> wmType) throws ReflectiveOperationException {
             stateType = Class.forName("android.view.InsetsState");
@@ -90,13 +91,19 @@ final class LiveActivityLayout {
         }
     }
 
-    /** Read display-local IME visibility, including an IME spanning an Activity's margins. */
+    /** Read display-local IME visibility and optional horizontal overflow, including an IME spanning margins. */
     static void reportImeVisibility(Bundle result, Object windowManager, int displayId) {
-        Boolean visible = readImeVisibility(windowManager, displayId);
-        if (visible != null) result.putBoolean("imeVisible", visible);
+        Boolean visible = inspectImeInsets(windowManager, displayId, result);
+        if (visible != null) {
+            result.putBoolean("imeVisible", visible);
+        }
     }
 
     static Boolean readImeVisibility(Object windowManager, int displayId) {
+        return inspectImeInsets(windowManager, displayId, null);
+    }
+
+    private static Boolean inspectImeInsets(Object windowManager, int displayId, Bundle overflowTarget) {
         if (windowManager == null) return null;
         try {
             Class<?> wmType = windowManager.getClass();
@@ -114,8 +121,8 @@ final class LiveActivityLayout {
             // System bar consumption is returned separately. The filled InsetsState carries
             // visibility for sources on this display, without limiting it to app bounds.
             ref.getWindowInsets.invoke(windowManager, displayId, null, state);
-            Object displayFrame = ref.getDisplayFrame.invoke(state);
-            if (!(displayFrame instanceof Rect) || ((Rect) displayFrame).isEmpty()) return null;
+            Object displayFrameObj = ref.getDisplayFrame.invoke(state);
+            if (!(displayFrameObj instanceof Rect displayFrame) || displayFrame.isEmpty()) return null;
             int size = (Integer) ref.sourceSize.invoke(state);
             int imeType = WindowInsets.Type.ime();
             for (int index = 0; index < size; index++) {
@@ -132,6 +139,9 @@ final class LiveActivityLayout {
                 }
                 int type = (Integer) getType.invoke(source);
                 if (type == imeType && Boolean.TRUE.equals(isVisible.invoke(source))) {
+                    if (overflowTarget != null && readImeWidthOverflow(ref, source, displayFrame)) {
+                        overflowTarget.putBoolean("imeWidthOverflow", true);
+                    }
                     return Boolean.TRUE;
                 }
             }
@@ -139,6 +149,27 @@ final class LiveActivityLayout {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             // OEMs may omit these APIs. Leave the visibility state unknown.
             return null;
+        }
+    }
+
+    private static boolean readImeWidthOverflow(InsetsReflection ref, Object source, Rect displayFrame) {
+        Object frameMethod = ref.sourceGetFrame;
+        if (frameMethod == null) {
+            try {
+                frameMethod = source.getClass().getMethod("getFrame");
+            } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
+                frameMethod = MISSING;
+            }
+            ref.sourceGetFrame = frameMethod;
+        }
+        if (!(frameMethod instanceof Method getFrame)) return false;
+        try {
+            Object frameObj = getFrame.invoke(source);
+            if (!(frameObj instanceof Rect imeFrame) || imeFrame.isEmpty()) return false;
+            return ImeCanvasCompat.isImeFrameOverflowingWidth(
+                    displayFrame.left, displayFrame.right, imeFrame.left, imeFrame.right);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+            return false;
         }
     }
 

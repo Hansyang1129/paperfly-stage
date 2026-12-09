@@ -239,13 +239,13 @@ public class ViewportPlannerTest {
                 2540, 1616, 2540, 1616, 3008, 1880, 440, true, false,
                 "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
         CanvasSize stableLand = ViewportPlanner.stabilizeDensity(
-                rotatedToLandscape.canvas(), openPortrait.canvas().density, false);
+                rotatedToLandscape.canvas(), openPortrait.canvas().density, false, false, 3008, 1880, 440);
         assertEquals(440, stableLand.density);
         ViewportPlanner.Plan rotatedBackPortrait = ViewportPlanner.plan(
                 1495, 2744, 1495, 2744, 1880, 3008, 440, true, false,
                 "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
         CanvasSize stablePortBack = ViewportPlanner.stabilizeDensity(
-                rotatedBackPortrait.canvas(), stableLand.density, false);
+                rotatedBackPortrait.canvas(), stableLand.density, false, false, 1880, 3008, 440);
         assertEquals(440, stablePortBack.density);
 
         // 2) Landscape open (rescued to 430dpi for sw600dp) -> rotate to portrait -> rotate back:
@@ -255,11 +255,12 @@ public class ViewportPlannerTest {
                 "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
         assertEquals(430, openLandscape.canvas().density);
         CanvasSize landToPort = ViewportPlanner.stabilizeDensity(
-                openPortrait.canvas(), openLandscape.canvas().density, false);
+                openPortrait.canvas(), openLandscape.canvas().density, false, false, 1880, 3008, 440);
         assertEquals(430, landToPort.density);
 
         // 3) Phone portrait (520dpi) -> phone landscape (2070x876): keeping 520dpi would crush
-        // logical height to 269dp (< 380dp floor), so density MUST drop to preserve normal layout.
+        // logical height to 269dp (< 380dp floor), so density MUST drop to preserve normal layout;
+        // rotating back to portrait restores 520dpi instead of staying stuck at landscape DPI.
         ViewportPlanner.Plan phonePortrait = ViewportPlanner.plan(
                 1228, 2206, 1228, 2206, 1280, 2772, 520, true, false,
                 "Xiaomi", "dali", 37, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
@@ -268,29 +269,73 @@ public class ViewportPlannerTest {
                 2070, 876, 2070, 876, 2772, 1280, 520, true, false,
                 "Xiaomi", "dali", 37, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
         CanvasSize phoneLandStabilized = ViewportPlanner.stabilizeDensity(
-                phoneLandscape.canvas(), phonePortrait.canvas().density, false);
+                phoneLandscape.canvas(), phonePortrait.canvas().density, false, false, 2772, 1280, 520);
         assertEquals(phoneLandscape.canvas().density, phoneLandStabilized.density);
         assertTrue(phoneLandStabilized.density < 520);
+        CanvasSize phonePortRestored = ViewportPlanner.stabilizeDensity(
+                phonePortrait.canvas(), phoneLandStabilized.density, false, false, 1280, 2772, 520);
+        assertEquals(520, phonePortRestored.density);
 
         // 4) Stacked split on landscape tablet (2540x780, old 440dpi -> 283dp < 380dp floor):
         // must allow density drop so stacked split is not cramped.
         ViewportPlanner.Plan stackedSplit = ViewportPlanner.plan(
                 2540, 780, 2540, 1616, 3008, 1880, 440, true, false,
                 "OPPO", "OPD25xx", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
-        CanvasSize stackedStabilized = ViewportPlanner.stabilizeDensity(stackedSplit.canvas(), 440, false);
+        CanvasSize stackedStabilized = ViewportPlanner.stabilizeDensity(
+                stackedSplit.canvas(), 440, false, true, 3008, 1880, 440);
         assertEquals(stackedSplit.canvas().density, stackedStabilized.density);
         assertTrue(stackedStabilized.density < 440);
 
         // 5) Narrow side-by-side split pane (700px wide, old 440dpi -> 254dp < 360dp): allow drop.
         CanvasSize narrowSplit = CanvasSize.nativeDisplay(700, 1600, 311);
-        assertEquals(311, ViewportPlanner.stabilizeDensity(narrowSplit, 440, false).density);
+        assertEquals(311, ViewportPlanner.stabilizeDensity(
+                narrowSplit, 440, false, true, 1880, 3008, 440).density);
 
-        // 6) Expansion after closing neighbor (311dpi -> 440dpi): keep 311dpi to avoid relaunch.
+        // 6) Tablet expansion after closing neighbor (311dpi -> 440dpi): keep 311dpi to avoid relaunch.
         CanvasSize expanded = CanvasSize.nativeDisplay(1494, 1600, 440);
-        assertEquals(311, ViewportPlanner.stabilizeDensity(expanded, 311, false).density);
+        assertEquals(311, ViewportPlanner.stabilizeDensity(
+                expanded, 311, false, true, 1880, 3008, 440).density);
 
         // 7) Explicit user content-scale/profile change: allow density to update immediately.
-        CanvasSize explicit = ViewportPlanner.stabilizeDensity(CanvasSize.nativeDisplay(1494, 2744, 506), 440, true);
+        CanvasSize explicit = ViewportPlanner.stabilizeDensity(
+                CanvasSize.nativeDisplay(1494, 2744, 506), 440, true, false, 1880, 3008, 440);
         assertEquals(506, explicit.density);
+    }
+
+    @Test public void stabilizeDensityRestoresPhoneDensityAfterNarrowTileOrSplitWithoutTriggeringTabletLayout() {
+        // Issue #31: iQOO Neo8 Pro (1260x2800 @ 560dpi, sw=360dp).
+        // A 602x1392 parallel tile or split pane drops density to 602 * 160 / 360 = 267dpi.
+        ViewportPlanner.Plan narrowTile = ViewportPlanner.plan(
+                602, 1392, 602, 1392, 1260, 2800, 560, true, false,
+                "vivo", "V2302A", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        assertEquals(602, narrowTile.canvas().width);
+        assertEquals(1392, narrowTile.canvas().height);
+        assertEquals(267, narrowTile.canvas().density);
+
+        // Returning to a full-width primary pane (1260x2344) must restore 560dpi (360dp width),
+        // whether via normal reflow or live split/parallel expansion, instead of staying locked at
+        // 267dpi (~755dp logical width, which crosses sw600dp and triggers tablet UI + tiny fonts).
+        ViewportPlanner.Plan fullPrimary = ViewportPlanner.plan(
+                1260, 2344, 1260, 2344, 1260, 2800, 560, true, false,
+                "vivo", "V2302A", 36, ADAPTIVE_APP, AppDisplayProfile.DEFAULT, null);
+        assertEquals(560, fullPrimary.canvas().density);
+        for (boolean preserveExpansion : new boolean[]{false, true}) {
+            CanvasSize restored = ViewportPlanner.stabilizeDensity(
+                    fullPrimary.canvas(), narrowTile.canvas().density, false, preserveExpansion,
+                    1260, 2800, 560);
+            assertEquals(560, restored.density);
+            assertTrue(restored.width * 160 / restored.density < 600);
+        }
+
+        // Mild phone fullscreen/chrome toggle (535dpi -> 560dpi, ~0.955x >= 0.82x and still < 600dp)
+        // stays stable to avoid unnecessary activity recreation.
+        CanvasSize mildToggle = ViewportPlanner.stabilizeDensity(
+                fullPrimary.canvas(), 535, false, false, 1260, 2800, 560);
+        assertEquals(535, mildToggle.density);
+
+        // Tablet non-expansion reflow from an overly low parallel tile density (< 0.82x) also recovers.
+        CanvasSize tabletFull = CanvasSize.nativeDisplay(2632, 1786, 320);
+        assertEquals(320, ViewportPlanner.stabilizeDensity(
+                tabletFull, 220, false, false, 3200, 2136, 320).density);
     }
 }

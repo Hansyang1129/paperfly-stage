@@ -17,6 +17,7 @@ public final class WorkspaceLibrary {
     public final List<WorkspaceDefinition> saved;
     public final Map<String, PortraitChoice> portraitChoices;
     public final Map<String, AppDisplayProfile> displayProfiles;
+    public final Map<String, ImeWidthCompatChoice> imeWidthCompat;
     public final boolean autoImportRecentApps;
     public final MenuPreferences menuPreferences;
     public final ReloadAppPolicy reloadAppPolicy;
@@ -33,14 +34,14 @@ public final class WorkspaceLibrary {
     public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved,
                             Map<String, PortraitChoice> portraitChoices, boolean autoImportRecentApps) {
         this(current, saved, portraitChoices, autoImportRecentApps, MenuPreferences.DEFAULT,
-                profilesFromChoices(portraitChoices), ReloadAppPolicy.DEFAULT);
+                profilesFromChoices(portraitChoices), ReloadAppPolicy.DEFAULT, Collections.emptyMap());
     }
 
     public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved,
                             Map<String, PortraitChoice> portraitChoices, boolean autoImportRecentApps,
                             MenuPreferences menuPreferences) {
         this(current, saved, portraitChoices, autoImportRecentApps, menuPreferences,
-                profilesFromChoices(portraitChoices), ReloadAppPolicy.DEFAULT);
+                profilesFromChoices(portraitChoices), ReloadAppPolicy.DEFAULT, Collections.emptyMap());
     }
 
     public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved,
@@ -48,7 +49,7 @@ public final class WorkspaceLibrary {
                             MenuPreferences menuPreferences,
                             Map<String, AppDisplayProfile> displayProfiles) {
         this(current, saved, portraitChoices, autoImportRecentApps, menuPreferences,
-                displayProfiles, ReloadAppPolicy.DEFAULT);
+                displayProfiles, ReloadAppPolicy.DEFAULT, Collections.emptyMap());
     }
 
     public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved,
@@ -56,9 +57,20 @@ public final class WorkspaceLibrary {
                             MenuPreferences menuPreferences,
                             Map<String, AppDisplayProfile> displayProfiles,
                             ReloadAppPolicy reloadAppPolicy) {
+        this(current, saved, portraitChoices, autoImportRecentApps, menuPreferences,
+                displayProfiles, reloadAppPolicy, Collections.emptyMap());
+    }
+
+    public WorkspaceLibrary(WorkspaceDefinition current, List<WorkspaceDefinition> saved,
+                            Map<String, PortraitChoice> portraitChoices, boolean autoImportRecentApps,
+                            MenuPreferences menuPreferences,
+                            Map<String, AppDisplayProfile> displayProfiles,
+                            ReloadAppPolicy reloadAppPolicy,
+                            Map<String, ImeWidthCompatChoice> imeWidthCompat) {
         if (!WorkspaceDefinition.CURRENT_ID.equals(current.id)) throw new IllegalArgumentException("Invalid draft ID");
         if (menuPreferences == null) throw new IllegalArgumentException("Invalid menu preferences");
         if (reloadAppPolicy == null) throw new IllegalArgumentException("Invalid reload policy");
+        if (imeWidthCompat == null) throw new IllegalArgumentException("Invalid IME compatibility map");
         HashSet<String> ids = new HashSet<>();
         ids.add(current.id);
         for (WorkspaceDefinition definition : saved)
@@ -86,8 +98,16 @@ public final class WorkspaceLibrary {
             if (derived != null) choices.put(entry.getKey(), derived);
             else choices.remove(entry.getKey());
         }
+        Map<String, ImeWidthCompatChoice> imeChoices = new LinkedHashMap<>();
+        for (Map.Entry<String, ImeWidthCompatChoice> entry : imeWidthCompat.entrySet()) {
+            validatePackageName(entry.getKey());
+            ImeWidthCompatChoice choice = entry.getValue();
+            if (choice == null) throw new IllegalArgumentException("Invalid IME compatibility choice");
+            if (choice != ImeWidthCompatChoice.AUTO) imeChoices.put(entry.getKey(), choice);
+        }
         this.portraitChoices = Collections.unmodifiableMap(choices);
         this.displayProfiles = Collections.unmodifiableMap(profiles);
+        this.imeWidthCompat = Collections.unmodifiableMap(imeChoices);
         this.autoImportRecentApps = autoImportRecentApps;
         this.menuPreferences = menuPreferences;
         this.reloadAppPolicy = reloadAppPolicy;
@@ -108,6 +128,12 @@ public final class WorkspaceLibrary {
         return found == null ? AppDisplayProfile.DEFAULT : found;
     }
 
+    public ImeWidthCompatChoice imeWidthCompat(String packageName) {
+        if (packageName == null || packageName.isEmpty()) return ImeWidthCompatChoice.AUTO;
+        ImeWidthCompatChoice found = imeWidthCompat.get(packageName);
+        return found == null ? ImeWidthCompatChoice.AUTO : found;
+    }
+
     public boolean shouldAutoImportRecentApps() {
         return autoImportRecentApps && current.cards.isEmpty();
     }
@@ -115,29 +141,34 @@ public final class WorkspaceLibrary {
     public WorkspaceLibrary withAutoImportRecentApps(boolean enabled) {
         return autoImportRecentApps == enabled
                 ? this
-                : new WorkspaceLibrary(current, saved, portraitChoices, enabled, menuPreferences, displayProfiles, reloadAppPolicy);
+                : new WorkspaceLibrary(current, saved, portraitChoices, enabled, menuPreferences,
+                        displayProfiles, reloadAppPolicy, imeWidthCompat);
     }
 
     public WorkspaceLibrary withReloadAppPolicy(ReloadAppPolicy policy) {
         if (policy == null) throw new IllegalArgumentException("Invalid reload policy");
         return reloadAppPolicy == policy
                 ? this
-                : new WorkspaceLibrary(current, saved, portraitChoices, autoImportRecentApps, menuPreferences, displayProfiles, policy);
+                : new WorkspaceLibrary(current, saved, portraitChoices, autoImportRecentApps, menuPreferences,
+                        displayProfiles, policy, imeWidthCompat);
     }
 
     public WorkspaceLibrary withMenuPreferences(MenuPreferences preferences) {
         if (preferences == null) throw new IllegalArgumentException("Invalid menu preferences");
         return menuPreferences.equals(preferences)
                 ? this
-                : new WorkspaceLibrary(current, saved, portraitChoices, autoImportRecentApps, preferences, displayProfiles, reloadAppPolicy);
+                : new WorkspaceLibrary(current, saved, portraitChoices, autoImportRecentApps, preferences,
+                        displayProfiles, reloadAppPolicy, imeWidthCompat);
     }
 
     public WorkspaceLibrary withCurrent(WorkspaceDefinition draft) {
-        return new WorkspaceLibrary(draft, saved, portraitChoices, autoImportRecentApps, menuPreferences, displayProfiles, reloadAppPolicy);
+        return new WorkspaceLibrary(draft, saved, portraitChoices, autoImportRecentApps, menuPreferences,
+                displayProfiles, reloadAppPolicy, imeWidthCompat);
     }
 
     public WorkspaceLibrary withSaved(List<WorkspaceDefinition> recipes) {
-        return new WorkspaceLibrary(current, recipes, portraitChoices, autoImportRecentApps, menuPreferences, displayProfiles, reloadAppPolicy);
+        return new WorkspaceLibrary(current, recipes, portraitChoices, autoImportRecentApps, menuPreferences,
+                displayProfiles, reloadAppPolicy, imeWidthCompat);
     }
 
     /** Choices are shared across the draft and saved recipes. Null restores the undecided state. */
@@ -162,7 +193,20 @@ public final class WorkspaceLibrary {
         PortraitChoice mapped = normalized.toPortraitChoice();
         if (mapped == null) choices.remove(packageName);
         else choices.put(packageName, mapped);
-        return new WorkspaceLibrary(current, saved, choices, autoImportRecentApps, menuPreferences, profiles, reloadAppPolicy);
+        return new WorkspaceLibrary(current, saved, choices, autoImportRecentApps, menuPreferences,
+                profiles, reloadAppPolicy, imeWidthCompat);
+    }
+
+    /** Per-IME width compatibility preference, shared across workspaces without mutating saved recipes. */
+    public WorkspaceLibrary withImeWidthCompat(String packageName, ImeWidthCompatChoice choice) {
+        validatePackageName(packageName);
+        ImeWidthCompatChoice normalized = choice == null ? ImeWidthCompatChoice.AUTO : choice;
+        if (imeWidthCompat(packageName) == normalized) return this;
+        Map<String, ImeWidthCompatChoice> updated = new LinkedHashMap<>(imeWidthCompat);
+        if (normalized == ImeWidthCompatChoice.AUTO) updated.remove(packageName);
+        else updated.put(packageName, normalized);
+        return new WorkspaceLibrary(current, saved, portraitChoices, autoImportRecentApps, menuPreferences,
+                displayProfiles, reloadAppPolicy, updated);
     }
 
     private static void validatePackageName(String packageName) {

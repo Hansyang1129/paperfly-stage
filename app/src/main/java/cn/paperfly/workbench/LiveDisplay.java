@@ -89,6 +89,16 @@ final class LiveDisplay {
         return create(manager, packageName, width, height, density, surface, flags, ignoreSize);
     }
 
+    static final class Created {
+        final VirtualDisplay display;
+        final boolean ignoreSizeRestrictionsApplied;
+
+        Created(VirtualDisplay display, boolean ignoreSizeRestrictionsApplied) {
+            this.display = display;
+            this.ignoreSizeRestrictionsApplied = ignoreSizeRestrictionsApplied;
+        }
+    }
+
     @FunctionalInterface
     interface DisplayCreator<T> {
         T create(int flags, boolean allowIgnoreSize);
@@ -96,18 +106,40 @@ final class LiveDisplay {
 
     static VirtualDisplay create(DisplayManager manager, String packageName, int width, int height,
             int density, Surface surface, int flags, boolean ignoreSizeRestrictions) {
+        Created created = createResult(manager, packageName, width, height, density, surface, flags,
+                ignoreSizeRestrictions);
+        return created == null ? null : created.display;
+    }
+
+    static Created createResult(DisplayManager manager, String packageName, int width, int height,
+            int density, Surface surface, int flags, boolean ignoreSizeRestrictions) {
         String name = "OpenWorkbench " + packageName;
         float refreshRate = Build.VERSION.SDK_INT >= 34 ? hostRefreshRate(manager) : 0f;
         boolean ignoreSize = Build.VERSION.SDK_INT >= 36 && ignoreSizeRestrictions;
-        if (Build.VERSION.SDK_INT >= 34) {
-            VirtualDisplay display = createWithFallback(DisplayManager.class, flags, ignoreSize,
-                    (activeFlags, allowIgnore) -> createWithConfig(
-                            manager, name, width, height, density, surface, activeFlags, refreshRate, allowIgnore));
-            if (display != null) return display;
+        DisplayCreator<Created> configCreator = Build.VERSION.SDK_INT >= 34
+                ? (activeFlags, allowIgnore) -> createWithConfig(
+                        manager, name, width, height, density, surface, activeFlags, refreshRate, allowIgnore)
+                : null;
+        return createConfigOrLegacy(DisplayManager.class, flags, ignoreSize, configCreator,
+                (activeFlags, allowIgnore) -> {
+                    VirtualDisplay display = manager.createVirtualDisplay(
+                            name, width, height, density, surface, activeFlags);
+                    return display == null ? null : new Created(display, false);
+                });
+    }
+
+    static <T> T createConfigOrLegacy(Class<?> displayManagerClass, int flags, boolean ignoreSize,
+            DisplayCreator<T> configCreator, DisplayCreator<T> legacyCreator) {
+        if (configCreator != null) {
+            try {
+                T display = createWithFallback(displayManagerClass, flags, ignoreSize, configCreator);
+                if (display != null) return display;
+            } catch (RuntimeException configFailure) {
+                logInfo("VirtualDisplayConfig creation failed; falling back to legacy createVirtualDisplay: "
+                        + configFailure.getClass().getSimpleName());
+            }
         }
-        return createWithFallback(DisplayManager.class, flags, false,
-                (activeFlags, allowIgnore) -> manager.createVirtualDisplay(
-                        name, width, height, density, surface, activeFlags));
+        return createWithFallback(displayManagerClass, flags, false, legacyCreator);
     }
 
     static <T> T createWithFallback(Class<?> displayManagerClass, int flags, boolean ignoreSize,
@@ -147,23 +179,26 @@ final class LiveDisplay {
         }
     }
 
-    private static VirtualDisplay createWithConfig(DisplayManager manager, String name, int width, int height,
+    private static Created createWithConfig(DisplayManager manager, String name, int width, int height,
             int density, Surface surface, int flags, float refreshRate, boolean ignoreSize) {
         if (Build.VERSION.SDK_INT < 34) return null;
         VirtualDisplayConfig.Builder builder = new VirtualDisplayConfig.Builder(name, width, height, density)
                 .setFlags(flags).setSurface(surface);
         if (refreshRate > 0f) builder.setRequestedRefreshRate(refreshRate);
+        boolean ignoreApplied = false;
         if (ignoreSize) {
             try {
                 // Android's optional setting is scoped to this trusted virtual display and
                 // must be enabled at creation, before the task reports its first configuration.
                 VirtualDisplayConfig.Builder.class.getMethod("setIgnoreActivitySizeRestrictions", boolean.class)
                         .invoke(builder, true);
+                ignoreApplied = true;
             } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
                 Log.d("WorkbenchLive", "Per-display size compatibility unavailable", unavailable);
             }
         }
-        return manager.createVirtualDisplay(builder.build());
+        VirtualDisplay display = manager.createVirtualDisplay(builder.build());
+        return display == null ? null : new Created(display, ignoreApplied);
     }
 
     static boolean isTrusted(VirtualDisplay display) {

@@ -2,6 +2,7 @@ package cn.paperfly.workbench.data;
 
 import cn.paperfly.workbench.model.AppDisplayProfile;
 import cn.paperfly.workbench.model.DraftReloadFilter;
+import cn.paperfly.workbench.model.ImeWidthCompatChoice;
 import cn.paperfly.workbench.model.MenuPreferences;
 import cn.paperfly.workbench.model.ReloadAppPolicy;
 import cn.paperfly.workbench.model.WorkspaceDefinition;
@@ -48,6 +49,15 @@ public final class WorkspaceRepository {
         WorkspaceLibrary updated;
         try { updated = current.withDisplayProfile(packageName, profile); }
         catch (IllegalArgumentException invalid) { throw new IOException("应用标识无效", invalid); }
+        commit(updated);
+        return library;
+    }
+    public synchronized WorkspaceLibrary setImeWidthCompat(String packageName, ImeWidthCompatChoice choice)
+            throws IOException {
+        WorkspaceLibrary current = load();
+        WorkspaceLibrary updated;
+        try { updated = current.withImeWidthCompat(packageName, choice); }
+        catch (IllegalArgumentException invalid) { throw new IOException("输入法标识无效", invalid); }
         commit(updated);
         return library;
     }

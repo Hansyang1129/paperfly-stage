@@ -150,6 +150,21 @@ public class LiveDisplayFlagsTest {
         }
     }
 
+    @Test public void configOrLegacyFallbackClearsIgnoreSizeRestrictionsWhenLegacyUsed() {
+        int full = LiveDisplay.virtualDisplayFlags(Api34DisplayManager.class, BASE);
+        List<Boolean> legacyIgnoreFlags = new ArrayList<>();
+        String result = LiveDisplay.createConfigOrLegacy(Api34DisplayManager.class, full, true,
+                (flags, allowIgnoreSize) -> {
+                    throw new UnsupportedOperationException("VirtualDisplayConfig unsupported");
+                },
+                (flags, allowIgnoreSize) -> {
+                    legacyIgnoreFlags.add(allowIgnoreSize);
+                    return "legacy-created";
+                });
+        assertEquals("legacy-created", result);
+        assertEquals(Arrays.asList(false), legacyIgnoreFlags);
+    }
+
     @Test public void resolveRefreshRateSelectsHighestSupportedOverIdleActiveRate() {
         assertEquals(144f, LiveDisplay.resolveRefreshRate(60f, new float[]{60f, 90f, 120f, 144f}), 0.01f);
         assertEquals(120f, LiveDisplay.resolveRefreshRate(120f, new float[]{60f, 90f}), 0.01f);
