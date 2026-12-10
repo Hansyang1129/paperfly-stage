@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 final class StageMenuPresentation {
-    enum Command {LAYOUT,SPLIT_CARD,NEW_WINDOW,PARALLEL_PAIR_AXIS,FOCUS_WORKBENCH,REPLACE_TILE,BACK_APP,MULTITASK,WORKSPACE_FULLSCREEN,RAIL_ACTIVITY,APPEARANCE,KEEP_SCREEN_ON,POWER_OVERLAY,TOGGLE_RAIL,DOCK_SETTINGS,APP_COMBINATIONS,SHORTCUTS}
+    enum Command {LAYOUT,SPLIT_CARD,NEW_WINDOW,PARALLEL_PAIR_AXIS,FOCUS_WORKBENCH,REPLACE_TILE,BACK_APP,MULTITASK,WORKSPACE_FULLSCREEN,RAIL_ACTIVITY,APPEARANCE,CANVAS_MODE,KEEP_SCREEN_ON,POWER_OVERLAY,TOGGLE_RAIL,DOCK_SETTINGS,APP_COMBINATIONS,SHORTCUTS}
     static final class Row {
         final Command command;
         final String label;
@@ -37,6 +37,9 @@ final class StageMenuPresentation {
         this(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden,false);
     }
     StageMenuPresentation(boolean hasApp,boolean multiMember,boolean fullscreen,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis,boolean keepScreenOn,boolean railHidden,boolean powerOverlay){
+        this(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden,powerOverlay,false);
+    }
+    StageMenuPresentation(boolean hasApp,boolean multiMember,boolean fullscreen,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis,boolean keepScreenOn,boolean railHidden,boolean powerOverlay,boolean nativeCanvas){
         List<Row> top=new ArrayList<>();
         top.add(new Row(Command.MULTITASK,"多任务",true,parallelMode,true));
         top.add(new Row(Command.WORKSPACE_FULLSCREEN,parallelMode?"沉浸全屏":"工作台全屏",true,fullscreen,hasApp||fullscreen));
@@ -61,6 +64,7 @@ final class StageMenuPresentation {
         if(!parallelMode)workspace.add(new Row(Command.TOGGLE_RAIL,railHidden?"显示侧栏":"隐藏侧栏",false,false));
         workspace.add(new Row(Command.KEEP_SCREEN_ON,"屏幕常亮",true,keepScreenOn,true));
         workspace.add(new Row(Command.POWER_OVERLAY,"功耗浮标",true,powerOverlay,true));
+        workspace.add(new Row(Command.CANVAS_MODE,"真实画布",true,nativeCanvas,true));
         workspace.add(new Row(Command.DOCK_SETTINGS,"Dock 设置",false,false));
         workspace.add(new Row(Command.APP_COMBINATIONS,"应用组合",false,false));
         workspace.add(new Row(Command.SHORTCUTS,"手势快捷键",false,false));

@@ -2320,7 +2320,7 @@ public final class StageActivity extends Activity {
                 StageMenuPresentation.memorySummary(systemMemory[0],systemMemory[1],memoryReport!=null),
                 PowerMonitorPolicy.compactSummary(powerSnapshot),PowerOverlayView.textColorFor(powerSnapshot),
                 presentation.workspaceFullscreen(),multiMember,
-                railActivity.effectiveKeepActive(),!parallelMode(),!parallelMode(),parallelMode(),showPairAxis,keepScreenOnEnabled,railHidden(),powerOverlayEnabled,new StageMenu.Actions(){
+                railActivity.effectiveKeepActive(),!parallelMode(),!parallelMode(),parallelMode(),showPairAxis,keepScreenOnEnabled,railHidden(),powerOverlayEnabled,nativeCanvasMode(),new StageMenu.Actions(){
             public void multitask(){applyAppearance(style,!parallelMode());}
             public void freeform(){arrangementPanel();}
             public void railActivity(){
@@ -2341,6 +2341,7 @@ public final class StageActivity extends Activity {
             public void dock(){dockSettings();}public void shortcuts(){showShortcuts();}
             public void back(){if(w!=null)sendBack(w);}public void fullscreen(){setFullscreen(!presentation.workspaceFullscreen());}
             public void combinations(){manageWorkspaces();}public void appearance(){editStyle();}public void split(){editGroup();}
+            public void canvasMode(){toggleCanvasMode();}
             public void newWindow(){if(w!=null)newInstance(w);}
             public void memory(){showMemory();}public void remove(){if(w!=null)StageActivity.this.remove(w);}public void exit(){returnHome();}
         },presentation.parallelControlsVisible()?()->setParallelControlsVisible(false):null,
@@ -3566,6 +3567,8 @@ public final class StageActivity extends Activity {
         int tile=parallelMode()&&card!=null?parallelTiles.indexOf(card.id):-1;
         // A new open may need a canvas before a hidden parallel card can be shown.
         if(parallelMode()&&tile<0&&w.getLayoutParams()!=null&&(w.qualityChosen||w.failed))return false;
+        // Real-canvas mode keeps every window at its physical pixel size instead of the scaled budget.
+        if(!w.nativePixels&&nativeCanvasMode()){w.nativePixels=true;w.qualityChosen=true;}
         StageLayout canvas=tile>=0?layout():canvasLayout(fullscreenCanvas&&slots.primaryCard(w.id));
         StageLayout.Bounds cardCanvas=tile>=0?parallelLayout(false).tile(tile):canvas.canvasTarget(0,0);
         if((!w.failed||w.display>=0)&&shouldAutoLoad(w))ensureCanvasQuality(w,cardCanvas);
@@ -3677,9 +3680,11 @@ public final class StageActivity extends Activity {
                 nativeFull,bounds.width(),bounds.height(),displayDensity,true,true,false,currentImeCompat());
         long nativeCost=stable?(long)edge*edge:(long)budgetNative.width*budgetNative.height;
         long legacyCost=stable?(long)LiveCanvasArea.BUFFER_EDGE*LiveCanvasArea.BUFFER_EDGE:(long)legacyFull.width*legacyFull.height;
-        if(WindowCanvasPolicy.requiresNativeCanvas(android.os.Build.MANUFACTURER,w.component))
+        boolean forceNative=nativeCanvasMode();
+        if(forceNative||WindowCanvasPolicy.requiresNativeCanvas(android.os.Build.MANUFACTURER,w.component))
             nativeCost=legacyCost=(long)bounds.width()*bounds.height();
-        w.nativePixels=canvasBudget.reserve(w.id,nativeCost,legacyCost);
+        boolean nativeAllowed=canvasBudget.reserve(w.id,nativeCost,legacyCost);
+        w.nativePixels=forceNative||nativeAllowed;
         w.plannedBufferEdge=stable?(w.nativePixels?edge:LiveCanvasArea.BUFFER_EDGE):0;
         w.qualityChosen=true;
     }
@@ -5018,6 +5023,17 @@ public final class StageActivity extends Activity {
         if(!windows.isEmpty())enqueueDeferredWindows();
         updateStageControls();
         refreshDock();
+    }
+    private boolean nativeCanvasMode(){
+        return getSharedPreferences("workspace",MODE_PRIVATE).getBoolean("native_canvas",false);
+    }
+    private void toggleCanvasMode(){
+        boolean next=!nativeCanvasMode();
+        getSharedPreferences("workspace",MODE_PRIVATE).edit().putBoolean("native_canvas",next).apply();
+        for(AppWindow w:windows){w.nativePixels=next;w.qualityChosen=true;w.canvasStale=true;}
+        layoutDirty=true;
+        try{relayout(true);}catch(RuntimeException ignored){}
+        notice(next?"已切换到真实画布：应用按物理像素渲染，内存占用更高":"已切换到固定画布：画布按预算缩放，内存占用更低");
     }
     private void saveMenuPreferences(){
         if(draft==null)return;
