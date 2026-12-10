@@ -31,6 +31,8 @@ final class LiveWindowEngine {
     private int host = -1;
     private volatile int focusedDisplay = -1;
     private volatile boolean stagePresented = true;
+    /** When set, every window open discards the previous task instead of resuming it. */
+    private volatile boolean freshLaunch;
     private final RecentTaskAccess recentTasks;
     private final LivePower power;
     private final LiveInputSync inputSync = new LiveInputSync();
@@ -97,6 +99,7 @@ final class LiveWindowEngine {
     LiveWindowEngine(Context context,RecentTaskAccess recentTasks,int ownerUser) {
         this.context=context;this.recentTasks=recentTasks;this.ownerUser=ownerUser;power=LivePower.create(context);
     }
+    void setFreshLaunch(boolean fresh){freshLaunch=fresh;}
 
     Bundle open(String value, Surface surface, int width, int height, int density, int hostTask) {
         return openInstance(new cn.paperfly.workbench.model.AppTarget(value).id,value,surface,width,height,density,hostTask);
@@ -193,6 +196,13 @@ final class LiveWindowEngine {
                     if (!tasks.rootsOnDisplay(id).isEmpty()) {
                         throw resumeError;
                     }
+                    resumedTask = -1;
+                }
+                if (resumedTask >= 0 && freshLaunch) {
+                    // Restart-on-open mode: drop the task carried over from the previous session so
+                    // the app starts from a clean state instead of reviving stale activity state.
+                    try { LiveTaskTermination.removeTask(resumedTask); }
+                    catch (Exception | LinkageError error) { Log.w("WorkbenchLive", "FRESH_LAUNCH_REMOVE_FAILED task=" + resumedTask, error); }
                     resumedTask = -1;
                 }
             }

@@ -289,6 +289,10 @@ public class WorkbenchService extends IWorkbenchService.Stub {
         try { return liveEngine.activityLayout(displayId); }
         finally { Binder.restoreCallingIdentity(identity); }
     }
+    @Override public void setFreshLaunch(boolean fresh, IBinder token) {
+        if (token == null || !token.equals(session)) return;
+        liveEngine.setFreshLaunch(fresh);
+    }
     @Override public synchronized String closeLiveWindow(int displayId, IBinder token) {
         checkCaller();
         if (token == null || !token.equals(session)) return "会话已结束";

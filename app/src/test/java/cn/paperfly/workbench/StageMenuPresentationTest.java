@@ -67,13 +67,15 @@ public final class StageMenuPresentationTest {
     @Test public void workspaceRowsContainOnlyRemainingCommandsWithoutDuplicates() {
         StageMenuPresentation presentation=new StageMenuPresentation(true,false,false,true);
         assertEquals(Arrays.asList(StageMenuPresentation.Command.TOGGLE_RAIL,StageMenuPresentation.Command.KEEP_SCREEN_ON,
-                StageMenuPresentation.Command.POWER_OVERLAY,StageMenuPresentation.Command.DOCK_SETTINGS,
+                StageMenuPresentation.Command.POWER_OVERLAY,StageMenuPresentation.Command.FRESH_WINDOWS,
+                StageMenuPresentation.Command.DOCK_SETTINGS,
                 StageMenuPresentation.Command.APP_COMBINATIONS,StageMenuPresentation.Command.SHORTCUTS),
                 commands(presentation.workspaceRows()));
         assertEquals("隐藏侧栏",row(presentation,StageMenuPresentation.Command.TOGGLE_RAIL).label);
         for(StageMenuPresentation.Row row:presentation.workspaceRows()) {
             assertEquals(row.command==StageMenuPresentation.Command.KEEP_SCREEN_ON
-                    ||row.command==StageMenuPresentation.Command.POWER_OVERLAY,row.toggle);
+                    ||row.command==StageMenuPresentation.Command.POWER_OVERLAY
+                    ||row.command==StageMenuPresentation.Command.FRESH_WINDOWS,row.toggle);
         }
 
         StageMenuPresentation hidden=new StageMenuPresentation(true,false,false,true,true,true,false,false,false,true);
@@ -81,9 +83,17 @@ public final class StageMenuPresentationTest {
 
         StageMenuPresentation parallel=new StageMenuPresentation(true,false,false,false,false,false,true,false,false,true);
         assertEquals(Arrays.asList(StageMenuPresentation.Command.KEEP_SCREEN_ON,StageMenuPresentation.Command.POWER_OVERLAY,
+                StageMenuPresentation.Command.FRESH_WINDOWS,
                 StageMenuPresentation.Command.DOCK_SETTINGS,
                 StageMenuPresentation.Command.APP_COMBINATIONS,StageMenuPresentation.Command.SHORTCUTS),
                 commands(parallel.workspaceRows()));
+    }
+
+    @Test public void freshWindowsRowReflectsState() {
+        StageMenuPresentation off=new StageMenuPresentation(true,false,false,true,true,true,false,false,false,false,false);
+        assertFalse(row(off,StageMenuPresentation.Command.FRESH_WINDOWS).checked);
+        StageMenuPresentation on=new StageMenuPresentation(true,false,false,true,true,true,false,false,false,false,false,true);
+        assertTrue(row(on,StageMenuPresentation.Command.FRESH_WINDOWS).checked);
     }
 
     @Test public void keepScreenOnWorkspaceRowReflectsToggleState() {

@@ -38,5 +38,6 @@ interface IWorkbenchService {
     Bundle reconfigureLiveWindow(int displayId, int width, int height, int density, boolean fullscreen, boolean ignoreSizeRestrictions, IBinder session) = 31;
     Bundle liveInputStatus(IBinder session) = 32;
     Bundle runningBackgroundApps() = 33;
+    oneway void setFreshLaunch(boolean fresh, IBinder session) = 34;
     void destroy() = 16777114;
 }

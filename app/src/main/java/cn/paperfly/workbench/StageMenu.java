@@ -29,6 +29,7 @@ final class StageMenu {
         void fullscreen();
         void combinations();
         void appearance();
+        void freshWindows();
         void split();
         void newWindow();
         void memory();
@@ -62,8 +63,11 @@ final class StageMenu {
         return create(activity,anchor,app,memory,null,0xe6eef2f7,fullscreen,multiMember,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden,false,actions,collapseControls,revealHint);
     }
     static WorkbenchDialog create(Activity activity,View anchor,String app,String memory,String powerSummary,int powerColor,boolean fullscreen,boolean multiMember,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis,boolean keepScreenOn,boolean railHidden,boolean powerOverlay,Actions actions,Runnable collapseControls,String revealHint){
+        return create(activity,anchor,app,memory,powerSummary,powerColor,fullscreen,multiMember,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden,powerOverlay,false,actions,collapseControls,revealHint);
+    }
+    static WorkbenchDialog create(Activity activity,View anchor,String app,String memory,String powerSummary,int powerColor,boolean fullscreen,boolean multiMember,boolean railActive,boolean railActivityEditable,boolean cardCommands,boolean parallelMode,boolean showPairAxis,boolean keepScreenOn,boolean railHidden,boolean powerOverlay,boolean freshWindows,Actions actions,Runnable collapseControls,String revealHint){
         boolean hasApp=app!=null;
-        StageMenuPresentation presentation=new StageMenuPresentation(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden,powerOverlay);
+        StageMenuPresentation presentation=new StageMenuPresentation(hasApp,multiMember,fullscreen,railActive,railActivityEditable,cardCommands,parallelMode,showPairAxis,keepScreenOn,railHidden,powerOverlay,freshWindows);
         WorkbenchDialog d=new WorkbenchDialog(activity,parallelMode?"多任务":"工作台",null,480).anchoredTo(anchor).menuSurface();
         headerRow(d,hasApp?app:(parallelMode?"多任务":"工作台"),hasApp,memory,powerSummary,powerColor,actions::memory);
         topCards(d,presentation.topRows(),parallelMode,railHidden,actions);
@@ -231,6 +235,9 @@ final class StageMenu {
                     !row.enabled?"多任务模式无侧栏":row.checked?"侧栏画面持续更新，功耗增加":"暂停侧栏画面，降低功耗，点选时恢复",
                     !row.enabled?"无侧栏":row.checked?"功耗增加":"降低功耗",actions::railActivity);
             case APPEARANCE:return new Action(WorkbenchIcon.Kind.APPEARANCE,row.label,"外观、背景与显示比例","定制样式",actions::appearance);
+            case FRESH_WINDOWS:return new Action(WorkbenchIcon.Kind.LIVE,row.label,
+                    row.checked?"每次进入工作台都重新启动所有窗口，状态更干净但更慢":"沿用上次会话的窗口，打开更快",
+                    row.checked?"已开启":"已关闭",actions::freshWindows);
             case KEEP_SCREEN_ON:return new Action(WorkbenchIcon.Kind.SCREEN_ON,row.label,
                     row.checked?"工作台前台期间保持屏幕常亮，点按关闭":"工作台前台期间保持屏幕常亮，默认跟随系统息屏",
                     row.checked?"已开启":"已关闭",actions::keepScreenOn);

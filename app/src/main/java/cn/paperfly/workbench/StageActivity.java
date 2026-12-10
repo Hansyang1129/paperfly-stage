@@ -1130,6 +1130,7 @@ public final class StageActivity extends Activity {
     private Bundle openConfiguredLiveWindow(IWorkbenchService remote,AppWindow w,Surface surface,
             int width,int height,int dpi,int bufferEdge,boolean ignoreRestrictions)throws RemoteException{
         try{
+            remote.setFreshLaunch(freshWindowsOnOpen(),session);
             Bundle configured=remote.openLiveInstanceConfigured(
                     w.windowId,w.component,w.userId,surface,width,height,dpi,getTaskId(),bufferEdge,ignoreRestrictions,session);
             if(configured!=null)return configured;
@@ -2320,7 +2321,7 @@ public final class StageActivity extends Activity {
                 StageMenuPresentation.memorySummary(systemMemory[0],systemMemory[1],memoryReport!=null),
                 PowerMonitorPolicy.compactSummary(powerSnapshot),PowerOverlayView.textColorFor(powerSnapshot),
                 presentation.workspaceFullscreen(),multiMember,
-                railActivity.effectiveKeepActive(),!parallelMode(),!parallelMode(),parallelMode(),showPairAxis,keepScreenOnEnabled,railHidden(),powerOverlayEnabled,new StageMenu.Actions(){
+                railActivity.effectiveKeepActive(),!parallelMode(),!parallelMode(),parallelMode(),showPairAxis,keepScreenOnEnabled,railHidden(),powerOverlayEnabled,freshWindowsOnOpen(),new StageMenu.Actions(){
             public void multitask(){applyAppearance(style,!parallelMode());}
             public void freeform(){arrangementPanel();}
             public void railActivity(){
@@ -2341,6 +2342,7 @@ public final class StageActivity extends Activity {
             public void dock(){dockSettings();}public void shortcuts(){showShortcuts();}
             public void back(){if(w!=null)sendBack(w);}public void fullscreen(){setFullscreen(!presentation.workspaceFullscreen());}
             public void combinations(){manageWorkspaces();}public void appearance(){editStyle();}public void split(){editGroup();}
+            public void freshWindows(){toggleFreshWindows();}
             public void newWindow(){if(w!=null)newInstance(w);}
             public void memory(){showMemory();}public void remove(){if(w!=null)StageActivity.this.remove(w);}public void exit(){returnHome();}
         },presentation.parallelControlsVisible()?()->setParallelControlsVisible(false):null,
@@ -5018,6 +5020,14 @@ public final class StageActivity extends Activity {
         if(!windows.isEmpty())enqueueDeferredWindows();
         updateStageControls();
         refreshDock();
+    }
+    private boolean freshWindowsOnOpen(){
+        return getSharedPreferences("workspace",MODE_PRIVATE).getBoolean("fresh_windows",false);
+    }
+    private void toggleFreshWindows(){
+        boolean next=!freshWindowsOnOpen();
+        getSharedPreferences("workspace",MODE_PRIVATE).edit().putBoolean("fresh_windows",next).apply();
+        notice(next?"已开启启动时重建窗口：下次进入工作台会重新拉起所有应用":"已关闭启动时重建窗口：进入工作台时沿用上次的窗口");
     }
     private void saveMenuPreferences(){
         if(draft==null)return;
