@@ -2745,7 +2745,7 @@ public final class StageActivity extends Activity {
     private void showMoreSettings(View anchor,AppWindow w,boolean multiMember,boolean supportsTopRail){
         StageMenuPresentation presentation=new StageMenuPresentation(
                 w!=null,multiMember,this.presentation.workspaceFullscreen(),railActivity.effectiveKeepActive(),
-                android.os.Build.VERSION.SDK_INT,!parallelMode(),parallelMode(),false,keepScreenOnEnabled,powerOverlayEnabled,style,supportsTopRail);
+                android.os.Build.VERSION.SDK_INT,!parallelMode(),parallelMode(),false,keepScreenOnEnabled,powerOverlayEnabled,style,supportsTopRail,unlimitedCanvasBudgetEnabled);
         WorkbenchDialog moreDialog=StageMorePanel.create(this,anchor,presentation.moreRows(),new StageMorePanel.Actions(){
             public void openOnPhysicalDisplay(){if(w!=null)StageActivity.this.openOnPhysicalDisplay(w);}
             public void newWindow(){if(w!=null)newInstance(w);}
