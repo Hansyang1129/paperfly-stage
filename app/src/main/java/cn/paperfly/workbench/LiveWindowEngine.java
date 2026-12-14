@@ -42,6 +42,8 @@ final class LiveWindowEngine {
     private int host = -1;
     private volatile int focusedDisplay = -1;
     private volatile boolean stagePresented = true;
+    /** Last time the user interacted with the stage; gates the escaped-task watchdog. */
+    private volatile long lastStageActiveAt;
     private final RecentTaskAccess recentTasks;
     private final CloneApplications cloneApps;
     private final LivePower power;
@@ -84,6 +86,8 @@ final class LiveWindowEngine {
         volatile boolean displaySecure;
         boolean reusedTask, frameRecoveryRequested, ignoreSizeRestrictions;
         volatile boolean active=true;
+        volatile long escapeDetectedAt;
+        volatile String escapeDiag;
         Window(VirtualDisplay d, Surface s, String c,int w,int h,int dpi,int user) {
             display=d; surface=s; component=c; width=w; height=h; density=dpi; this.user=user;
             displaySecure=LiveDisplay.isSecure(d);
@@ -119,6 +123,8 @@ final class LiveWindowEngine {
     LiveWindowEngine(Context context,RecentTaskAccess recentTasks,int ownerUser) {
         this.context=context;this.recentTasks=recentTasks;this.ownerUser=ownerUser;power=LivePower.create(context);
         cloneApps = new CloneApplications(context, ownerUser);
+        recoveryScheduler.scheduleWithFixedDelay(this::watchEscapedTasks, 2000, 250,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     private volatile IStageSession playerSession;
@@ -687,6 +693,7 @@ final class LiveWindowEngine {
             if (window == null || !stagePresented || !window.active || !window.surfaceAttached || window.restorePending)
                 return new Bundle();
             snapshotWindow = window;
+            lastStageActiveAt = SystemClock.uptimeMillis();
             component = window.component;
             user = window.user;
             width = window.width;
@@ -1237,10 +1244,144 @@ final class LiveWindowEngine {
             });
         } catch (Exception e) { Log.e("WorkbenchLive", "Key failed", e); return false; }
     }
+    /**
+     * A workspace app can start a NEW_TASK activity from its own service/application context; the
+     * system then lands it on the default display, so the app jumps out of its virtual display and
+     * covers the stage. Reclaim it while the user is still interacting with the stage.
+     */
+    private void watchEscapedTasks() {
+        try {
+            if (windows.isEmpty() || !stagePresented) return;
+            if (SystemClock.uptimeMillis() - lastStageActiveAt > 15000L) return;
+            LiveTaskCompat tasks = LiveTaskCompat.connect();
+            List<LiveTaskCompat.Root> roots = tasks.roots();
+            logDisplayZeroCandidates(roots);
+            for (Map.Entry<Integer, Window> entry : windows.entrySet()) {
+                int displayId = entry.getKey();
+                Window window = entry.getValue();
+                if (displayId <= 0 || window == null || !window.active) continue;
+                ComponentName component = ComponentName.unflattenFromString(window.component);
+                if (component == null) continue;
+                // The old card task can linger as a hidden root; only a visible root means the app
+                // is still rendering inside its own virtual display.
+                if (hasVisibleRoot(tasks.rootsOnDisplay(displayId))) {
+                    window.escapeDetectedAt = 0;
+                    continue;
+                }
+                LiveTaskCompat.Root escaped = null;
+                int visibleCandidates = 0, hiddenCandidates = 0;
+                for (LiveTaskCompat.Root root : roots) {
+                    if (root == null || root.displayId != 0 || root.token == null) continue;
+                    if (root.userId != window.user) continue;
+                    if (root.baseActivity == null
+                            || !component.getPackageName().equals(root.baseActivity.getPackageName())) continue;
+                    if (!root.visible) {
+                        hiddenCandidates++;
+                        continue;
+                    }
+                    visibleCandidates++;
+                    escaped = root;
+                }
+                if (visibleCandidates == 0) {
+                    window.escapeDetectedAt = 0;
+                    continue;
+                }
+                if (visibleCandidates > 1) {
+                    window.escapeDetectedAt = 0;
+                    Log.i("WorkbenchLive", "ESCAPE_AMBIGUOUS pkg=" + component.getPackageName()
+                            + " target=" + displayId + " candidates=" + visibleCandidates
+                            + " hidden=" + hiddenCandidates);
+                    continue;
+                }
+                long now = SystemClock.uptimeMillis();
+                if (window.escapeDetectedAt == 0) {
+                    window.escapeDetectedAt = now;
+                    Log.i("WorkbenchLive", "ESCAPE_SEEN task=" + escaped.id
+                            + " pkg=" + component.getPackageName() + " target=" + displayId
+                            + " remembered=" + window.taskId + " hidden=" + hiddenCandidates);
+                    continue;
+                }
+                if (now - window.escapeDetectedAt < 400L) continue;
+                window.escapeDetectedAt = 0;
+                try {
+                    tasks.moveRootToDisplay(escaped, displayId);
+                } catch (Exception | LinkageError error) {
+                    Log.w("WorkbenchLive", "ESCAPE_MOVE_FAILED task=" + escaped.id
+                            + " pkg=" + component.getPackageName() + " to=" + displayId, error);
+                    continue;
+                }
+                LiveTaskCompat.Root arrived = null;
+                for (LiveTaskCompat.Root root : tasks.rootsOnDisplay(displayId)) {
+                    if (root.id == escaped.id && escaped.token.equals(root.token)) {
+                        arrived = root;
+                        break;
+                    }
+                }
+                if (arrived == null) {
+                    Log.w("WorkbenchLive", "ESCAPE_MOVE_UNVERIFIED task=" + escaped.id + " to=" + displayId);
+                    continue;
+                }
+                rememberTask(window, arrived);
+                try {
+                    recentTasks.restoreFocusability(escaped.token);
+                } catch (Exception | LinkageError ignored) {
+                }
+                Log.i("WorkbenchLive", "RECLAIM_ESCAPED_TASK task=" + escaped.id + " from=0 to=" + displayId
+                        + " pkg=" + component.getPackageName());
+            }
+        } catch (Exception | LinkageError error) {
+            Log.w("WorkbenchLive", "ESCAPE_WATCH error", error);
+        }
+    }
+
+    private static boolean hasVisibleRoot(List<LiveTaskCompat.Root> roots) {
+        if (roots == null) return false;
+        for (LiveTaskCompat.Root root : roots) {
+            if (root != null && root.visible) return true;
+        }
+        return false;
+    }
+
+    /** Diagnostic only: log when a tracked workspace app shows up as a root on display 0. */
+    private void logDisplayZeroCandidates(List<LiveTaskCompat.Root> roots) {
+        if (roots == null || roots.isEmpty()) return;
+        boolean hostVisible = false;
+        for (LiveTaskCompat.Root root : roots) {
+            if (root != null && root.id == host && root.displayId == 0 && root.visible) hostVisible = true;
+        }
+        for (Window window : windows.values()) {
+            if (window == null) continue;
+            ComponentName component = ComponentName.unflattenFromString(window.component);
+            if (component == null) continue;
+            for (LiveTaskCompat.Root root : roots) {
+                if (root == null || root.displayId != 0 || root.baseActivity == null) continue;
+                if (!component.getPackageName().equals(root.baseActivity.getPackageName())) continue;
+                String signature = root.id + "|" + root.topActivity + "|" + root.visible + "|" + root.focused;
+                if (signature.equals(window.escapeDiag)) continue;
+                window.escapeDiag = signature;
+                Log.i("WorkbenchLive", "ESCAPE_DIAG task=" + root.id
+                        + " display=" + root.displayId
+                        + " visible=" + root.visible
+                        + " focused=" + root.focused
+                        + " user=" + root.userId
+                        + " base=" + root.baseActivity
+                        + " top=" + root.topActivity
+                        + " window=" + window.windowId
+                        + " remembered=" + window.taskId
+                        + " active=" + window.active
+                        + " surface=" + window.surfaceAttached
+                        + " presented=" + stagePresented
+                        + " idleMs=" + (SystemClock.uptimeMillis() - lastStageActiveAt)
+                        + " hostVisible=" + hostVisible);
+            }
+        }
+    }
+
     void focus(int id){
         boolean syncVirtualFocus = false;
         synchronized (this) {
             if(id!=0&&(!canPresentInput(id)||!windows.get(id).active))return;
+            if(id!=0)lastStageActiveAt=SystemClock.uptimeMillis();
             if(id!=0&&power!=null)power.focus(id);
             try{
                 LiveTaskCompat tasks = LiveTaskCompat.connect();
