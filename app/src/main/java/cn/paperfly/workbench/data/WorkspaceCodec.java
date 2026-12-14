@@ -27,7 +27,7 @@ import java.util.UUID;
 
 /** Versioned local format. New fields require a schema migration, not silent fallback. */
 public final class WorkspaceCodec {
-    public static final int SCHEMA_VERSION = 24;
+    public static final int SCHEMA_VERSION = 25;
 
     public WorkspaceLibrary decode(String json) throws IOException {
         try {
@@ -96,7 +96,8 @@ public final class WorkspaceCodec {
                 requiredBoolean(value, "parallelMode"),
                 requiredBoolean(value, "touchGesturesEnabled"),
                 version >= 19 && requiredBoolean(value, "keepScreenOn"),
-                version >= 21 && requiredBoolean(value, "powerOverlay"));
+                version >= 21 && requiredBoolean(value, "powerOverlay"),
+                version >= 25 && requiredBoolean(value, "unlimitedCanvasBudget"));
     }
 
     private JSONObject writeMenuPreferences(MenuPreferences preferences) throws JSONException {
@@ -106,7 +107,8 @@ public final class WorkspaceCodec {
                 .put("parallelMode", preferences.parallelMode)
                 .put("touchGesturesEnabled", preferences.touchGesturesEnabled)
                 .put("keepScreenOn", preferences.keepScreenOn)
-                .put("powerOverlay", preferences.powerOverlay);
+                .put("powerOverlay", preferences.powerOverlay)
+                .put("unlimitedCanvasBudget", preferences.unlimitedCanvasBudget);
     }
 
     private boolean requiredBoolean(JSONObject value, String key) throws JSONException {

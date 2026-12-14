@@ -216,7 +216,8 @@ public final class StageActivity extends Activity {
     private boolean ending,started,stopped,keepScreenOnEnabled,keepScreenOnApplied,switchingDefinition;
     private AppTarget[] initial;
     private WorkspacePersistence persistence;
-    private final CanvasBudget canvasBudget=new CanvasBudget();
+    private CanvasBudget canvasBudget=new CanvasBudget();
+    private boolean unlimitedCanvasBudgetEnabled;
     private WorkspaceDraft draft;
     private WorkspaceDefinition lastQueuedDraft;
     private MenuPreferences lastQueuedMenuPreferences;
@@ -2689,7 +2690,7 @@ public final class StageActivity extends Activity {
                 PowerMonitorPolicy.compactSummary(powerSnapshot),PowerOverlayView.textColorFor(powerSnapshot),
                 presentation.workspaceFullscreen(),multiMember,
                 railActivity.effectiveKeepActive(),!parallelMode(),parallelMode(),showPairAxis,
-                keepScreenOnEnabled,powerOverlayEnabled,style,isPhonePortraitNow(),new StageMenu.Actions(){
+                keepScreenOnEnabled,powerOverlayEnabled,style,isPhonePortraitNow(),unlimitedCanvasBudgetEnabled,new StageMenu.Actions(){
             public void multitask(){applyAppearance(style,!parallelMode());}
             public void freeform(){arrangementPanel();}
             public void railActivity(){
@@ -2731,6 +2732,7 @@ public final class StageActivity extends Activity {
                 notice(keepScreenOnEnabled?"已开启屏幕常亮":"已关闭屏幕常亮");
             }
             public void powerOverlay(){setPowerOverlayEnabled(!powerOverlayEnabled,true);}
+            public void canvasBudget(){toggleCanvasBudget();}
             public void dock(){dockSettings();}public void shortcuts(){showShortcuts();}
             public void openOnPhysicalDisplay(){if(w!=null)StageActivity.this.openOnPhysicalDisplay(w);}
             public void back(){if(w!=null)sendBack(w);}public void fullscreen(){setFullscreen(!presentation.workspaceFullscreen());}
@@ -2753,6 +2755,7 @@ public final class StageActivity extends Activity {
                 notice(keepScreenOnEnabled?"已开启屏幕常亮":"已关闭屏幕常亮");
             }
             public void powerOverlay(){setPowerOverlayEnabled(!powerOverlayEnabled,true);}
+            public void canvasBudget(){toggleCanvasBudget();}
             public void shortcuts(){showShortcuts();}
         });
         showWorkbenchDialog(moreDialog);
@@ -5873,6 +5876,7 @@ public final class StageActivity extends Activity {
         touchGesturesEnabled=preferences.touchGesturesEnabled;
         keepScreenOnEnabled=preferences.keepScreenOn;
         powerOverlayEnabled=preferences.powerOverlay;
+        applyCanvasBudgetMode(preferences.unlimitedCanvasBudget);
         syncKeepScreenOn();
         syncPowerOverlay();
         schedulePower(true);
@@ -5880,6 +5884,20 @@ public final class StageActivity extends Activity {
         if(!windows.isEmpty())enqueueDeferredWindows();
         updateStageControls();
         refreshDock();
+    }
+    private void applyCanvasBudgetMode(boolean unlimitedCanvasBudget){
+        unlimitedCanvasBudgetEnabled=unlimitedCanvasBudget;
+        canvasBudget=new CanvasBudget(unlimitedCanvasBudget?CanvasBudget.UNLIMITED_BUDGET:CanvasBudget.SESSION_PIXEL_BUDGET);
+        for(AppWindow w:windows){w.qualityChosen=false;w.plannedBufferEdge=0;w.canvasStale=true;}
+        layoutDirty=true;
+    }
+    /** Switch between the default 40MP session budget and unlimited native-pixel canvases. */
+    private void toggleCanvasBudget(){
+        boolean next=!unlimitedCanvasBudgetEnabled;
+        applyCanvasBudgetMode(next);
+        saveMenuPreferences();
+        try{relayout(true);}catch(RuntimeException ignored){}
+        notice(next?"已开启无预算限制：所有窗口按原生像素分配，内存占用更高":"已恢复 40MP 画布预算：超预算的新窗口回退到 1920 画布");
     }
     private void saveMenuPreferences(){
         if(draft==null)return;
@@ -5889,7 +5907,8 @@ public final class StageActivity extends Activity {
                 parallelMode(),
                 touchGesturesEnabled,
                 keepScreenOnEnabled,
-                powerOverlayEnabled);
+                powerOverlayEnabled,
+                unlimitedCanvasBudgetEnabled);
         if(snapshot.equals(lastQueuedMenuPreferences))return;
         lastQueuedMenuPreferences=snapshot;
         persistence.setMenuPreferences(snapshot,library->{},this::saveMenuPreferencesFailed);

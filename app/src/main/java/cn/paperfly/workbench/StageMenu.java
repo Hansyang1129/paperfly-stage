@@ -35,6 +35,7 @@ final class StageMenu {
         void dock();
         void keepScreenOn();
         void powerOverlay();
+        void canvasBudget();
         void shortcuts();
         void openOnPhysicalDisplay();
         void back();
@@ -163,11 +164,11 @@ final class StageMenu {
                                   boolean multiMember, boolean railActive,
                                   boolean cardCommands, boolean parallelMode, boolean showPairAxis,
                                   boolean keepScreenOn, boolean powerOverlay, WorkspaceStyle style,
-                                  boolean supportsTopRail, Actions actions) {
+                                  boolean supportsTopRail, boolean unlimitedBudget, Actions actions) {
         boolean hasApp = app != null;
         StageMenuPresentation presentation = new StageMenuPresentation(
                 hasApp, multiMember, fullscreen, railActive, android.os.Build.VERSION.SDK_INT, cardCommands,
-                parallelMode, showPairAxis, keepScreenOn, powerOverlay, style, supportsTopRail);
+                parallelMode, showPairAxis, keepScreenOn, powerOverlay, style, supportsTopRail, unlimitedBudget);
         String surfaceTitle = parallelMode ? "多任务" : "工作台";
         WorkbenchDialog d = new WorkbenchDialog(activity, surfaceTitle, null, 480).anchoredTo(anchor).menuSurface();
 

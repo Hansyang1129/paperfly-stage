@@ -12,6 +12,7 @@ final class StageMorePanel {
         void dock();
         void keepScreenOn();
         void powerOverlay();
+        void canvasBudget();
         void shortcuts();
     }
 
@@ -37,6 +38,9 @@ final class StageMorePanel {
                     break;
                 case POWER_OVERLAY:
                     dialog.switchRow(WorkbenchIcon.Kind.LIVE, row.label, row.subtitle, row.checked, actions::powerOverlay);
+                    break;
+                case CANVAS_BUDGET:
+                    dialog.switchRow(WorkbenchIcon.Kind.APPEARANCE, row.label, row.subtitle, row.checked, actions::canvasBudget);
                     break;
                 case SHORTCUTS:
                     dialog.row(WorkbenchIcon.Kind.KEYBOARD, row.label, row.subtitle, true, false, actions::shortcuts);

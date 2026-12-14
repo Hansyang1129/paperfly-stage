@@ -434,6 +434,25 @@ public class WorkspaceRepositoryTest {
         assertFalse(reopened.menuPreferences.touchGesturesEnabled);
     }
 
+    @Test public void schemaTwentyFivePersistsUnlimitedCanvasBudgetAndOlderSchemasDefaultItOff() throws Exception {
+        WorkspaceLibrary initial = new WorkspaceRepository(new Disk()).load();
+        MenuPreferences enabled = initial.menuPreferences
+                .withUnlimitedCanvasBudget(true)
+                .withKeepScreenOn(true);
+        String encoded = codec.encode(initial.withMenuPreferences(enabled));
+        JSONObject document = new JSONObject(encoded);
+        assertEquals(WorkspaceCodec.SCHEMA_VERSION, document.getInt("schemaVersion"));
+        assertTrue(document.getJSONObject("menuPreferences").getBoolean("unlimitedCanvasBudget"));
+        assertTrue(codec.decode(encoded).menuPreferences.unlimitedCanvasBudget);
+
+        JSONObject v24 = cn.paperfly.workbench.LegacyWorkspaceFixture.downgrade(document, 24);
+        assertEquals(24, v24.getInt("schemaVersion"));
+        assertFalse(v24.getJSONObject("menuPreferences").has("unlimitedCanvasBudget"));
+        WorkspaceLibrary migrated = codec.decode(v24.toString());
+        assertFalse(migrated.menuPreferences.unlimitedCanvasBudget);
+        assertTrue(migrated.menuPreferences.keepScreenOn);
+    }
+
     @Test public void schemaNineteenMigratesRailHiddenToFalseAndSchemaTwentyPersistsAndValidatesIt() throws Exception {
         Disk disk = new Disk();
         WorkspaceLibrary initial = codec.migrateLegacy("[\"a/.Main\",\"b/.Main\"]");
