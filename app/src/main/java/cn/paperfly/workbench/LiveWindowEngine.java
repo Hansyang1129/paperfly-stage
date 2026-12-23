@@ -1260,6 +1260,13 @@ final class LiveWindowEngine {
                 int displayId = entry.getKey();
                 Window window = entry.getValue();
                 if (displayId <= 0 || window == null || !window.active) continue;
+                // Deliberate "open on physical display" handoff: the task is meant to live on
+                // display 0 now. Never reclaim it; only an unexpected escape (no handoff in
+                // progress) is the watchdog's to undo.
+                if (window.physicalHandoff != null || window.restoringPhysicalRoot) {
+                    window.escapeDetectedAt = 0;
+                    continue;
+                }
                 ComponentName component = ComponentName.unflattenFromString(window.component);
                 if (component == null) continue;
                 // The old card task can linger as a hidden root; only a visible root means the app
