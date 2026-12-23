@@ -39,6 +39,7 @@ final class StageMenu {
         void dock();
         void keepScreenOn();
         void powerOverlay();
+        void canvasBudget();
         void shortcuts();
         void openOnPhysicalDisplay();
         void back();
@@ -167,11 +168,11 @@ final class StageMenu {
                                   boolean multiMember, boolean railActive,
                                   boolean cardCommands, boolean parallelMode, boolean showPairAxis,
                                   ScreenOnMode screenOnMode, boolean powerOverlay, WorkspaceStyle style,
-                                  boolean supportsTopRail, Actions actions) {
+                                  boolean supportsTopRail, boolean unlimitedBudget, Actions actions) {
         boolean hasApp = app != null;
         StageMenuPresentation presentation = new StageMenuPresentation(
                 hasApp, multiMember, fullscreen, railActive, android.os.Build.VERSION.SDK_INT, cardCommands,
-                parallelMode, showPairAxis, screenOnMode, powerOverlay, actions.parallelMenusPinned(), style, supportsTopRail);
+                parallelMode, showPairAxis, screenOnMode, powerOverlay, actions.parallelMenusPinned(), style, supportsTopRail, unlimitedBudget);
         String surfaceTitle = parallelMode ? "多任务" : "工作台";
         WorkbenchDialog d = new WorkbenchDialog(activity, surfaceTitle, null, 480).anchoredTo(anchor).menuSurface();
 
@@ -709,6 +710,7 @@ final class StageMenu {
             case DOCK_SETTINGS: return WorkbenchIcon.Kind.DOCK;
             case KEEP_SCREEN_ON: return WorkbenchIcon.Kind.SCREEN_ON;
             case POWER_OVERLAY: return WorkbenchIcon.Kind.LIVE;
+            case CANVAS_BUDGET: return WorkbenchIcon.Kind.APPEARANCE;
             case SHORTCUTS: return WorkbenchIcon.Kind.KEYBOARD;
             default: return WorkbenchIcon.Kind.APPS;
         }
@@ -729,6 +731,7 @@ final class StageMenu {
             case DOCK_SETTINGS: return actions::dock;
             case KEEP_SCREEN_ON: return actions::keepScreenOn;
             case POWER_OVERLAY: return actions::powerOverlay;
+            case CANVAS_BUDGET: return actions::canvasBudget;
             case SHORTCUTS: return actions::shortcuts;
             default: return () -> {};
         }

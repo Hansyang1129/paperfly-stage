@@ -25,6 +25,7 @@ final class StageMenuPresentation {
         APPEARANCE,
         KEEP_SCREEN_ON,
         POWER_OVERLAY,
+        CANVAS_BUDGET,
         DOCK_SETTINGS,
         APP_COMBINATIONS,
         SHORTCUTS,
@@ -203,6 +204,14 @@ final class StageMenuPresentation {
                           int sdkInt, boolean cardCommands, boolean parallelMode,
                           boolean showPairAxis, ScreenOnMode screenOnMode, boolean powerOverlay,
                           boolean parallelMenusPinned, WorkspaceStyle style, boolean supportsTopRail) {
+        this(hasApp, multiMember, fullscreen, railActive, sdkInt, cardCommands, parallelMode,
+                showPairAxis, screenOnMode, powerOverlay, parallelMenusPinned, style, supportsTopRail, false);
+    }
+
+    StageMenuPresentation(boolean hasApp, boolean multiMember, boolean fullscreen, boolean railActive,
+                          int sdkInt, boolean cardCommands, boolean parallelMode,
+                          boolean showPairAxis, ScreenOnMode screenOnMode, boolean powerOverlay,
+                          boolean parallelMenusPinned, WorkspaceStyle style, boolean supportsTopRail, boolean unlimitedBudget) {
         boolean canReturnToPhysical = PlatformCapabilities.supportsWindowTransactions(sdkInt);
         this.parallelMode = parallelMode;
         this.hasApp = hasApp;
@@ -283,6 +292,7 @@ final class StageMenuPresentation {
         more.add(new Row(Command.DOCK_SETTINGS, "Dock 栏设置", null, "显示、自动隐藏与固定应用", false, false, true, false));
         more.add(new Row(Command.KEEP_SCREEN_ON, "息屏策略", null, screenOnLabel(screenOnMode, sdkInt), false, false, true, false));
         more.add(new Row(Command.POWER_OVERLAY, "功耗悬浮胶囊", null, "在角落悬浮显示实时功耗与温度", true, powerOverlay, true, false));
+        more.add(new Row(Command.CANVAS_BUDGET, "无预算限制", null, "所有窗口按原生像素分配画布，不再受 40MP 预算限制", true, unlimitedBudget, true, false));
         more.add(new Row(Command.SHORTCUTS, "手势与快捷键", null, "查看多指手势与键盘操作方式", false, false, true, false));
         this.moreRows = Collections.unmodifiableList(more);
     }

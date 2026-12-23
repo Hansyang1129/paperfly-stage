@@ -21,6 +21,7 @@ public final class MenuPreferences {
     public final boolean touchGesturesEnabled;
     public final ScreenOnMode screenOnMode;
     public final boolean powerOverlay;
+    public final boolean unlimitedCanvasBudget;
 
     public MenuPreferences(boolean railKeepActive, boolean workspaceFullscreen,
                            boolean parallelMode, boolean touchGesturesEnabled) {
@@ -44,6 +45,13 @@ public final class MenuPreferences {
     public MenuPreferences(boolean railKeepActive, boolean workspaceFullscreen, boolean parallelMode,
                            boolean touchGesturesEnabled, ScreenOnMode screenOnMode, boolean powerOverlay,
                            DockPosition dockPosition, boolean parallelMenusPinned) {
+        this(railKeepActive, workspaceFullscreen, parallelMode, touchGesturesEnabled, screenOnMode, powerOverlay,
+                dockPosition, parallelMenusPinned, false);
+    }
+
+    public MenuPreferences(boolean railKeepActive, boolean workspaceFullscreen, boolean parallelMode,
+                           boolean touchGesturesEnabled, ScreenOnMode screenOnMode, boolean powerOverlay,
+                           DockPosition dockPosition, boolean parallelMenusPinned, boolean unlimitedCanvasBudget) {
         this.parallelMenusPinned = parallelMenusPinned;
         this.dockPosition = java.util.Objects.requireNonNull(dockPosition);
         this.railKeepActive = railKeepActive;
@@ -52,42 +60,49 @@ public final class MenuPreferences {
         this.touchGesturesEnabled = touchGesturesEnabled;
         this.screenOnMode = java.util.Objects.requireNonNull(screenOnMode);
         this.powerOverlay = powerOverlay;
+        this.unlimitedCanvasBudget = unlimitedCanvasBudget;
     }
 
     public MenuPreferences withRailKeepActive(boolean value) {
         return railKeepActive == value ? this
-                : new MenuPreferences(value, workspaceFullscreen, parallelMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned);
+                : new MenuPreferences(value, workspaceFullscreen, parallelMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withWorkspaceFullscreen(boolean value) {
         return workspaceFullscreen == value ? this
-                : new MenuPreferences(railKeepActive, value, parallelMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned);
+                : new MenuPreferences(railKeepActive, value, parallelMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withParallelMode(boolean value) {
         return parallelMode == value ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, value, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, value, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withTouchGesturesEnabled(boolean value) {
         return touchGesturesEnabled == value ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, parallelMode, value, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, parallelMode, value, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withScreenOnMode(ScreenOnMode value) {
         return screenOnMode == value ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, parallelMode, touchGesturesEnabled, value, powerOverlay, dockPosition, parallelMenusPinned);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, parallelMode, touchGesturesEnabled, value, powerOverlay, dockPosition, parallelMenusPinned, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withPowerOverlay(boolean value) {
         return powerOverlay == value ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, parallelMode, touchGesturesEnabled, screenOnMode, value, dockPosition, parallelMenusPinned);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, parallelMode, touchGesturesEnabled, screenOnMode, value, dockPosition, parallelMenusPinned, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withParallelMenusPinned(boolean value) {
         return parallelMenusPinned == value ? this
                 : new MenuPreferences(railKeepActive, workspaceFullscreen, parallelMode, touchGesturesEnabled,
-                        screenOnMode, powerOverlay, dockPosition, value);
+                        screenOnMode, powerOverlay, dockPosition, value, unlimitedCanvasBudget);
+    }
+
+    public MenuPreferences withUnlimitedCanvasBudget(boolean value) {
+        return unlimitedCanvasBudget == value ? this
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, parallelMode, touchGesturesEnabled,
+                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, value);
     }
 
     @Override
@@ -102,6 +117,7 @@ public final class MenuPreferences {
                 && screenOnMode == that.screenOnMode
                 && powerOverlay == that.powerOverlay
                 && parallelMenusPinned == that.parallelMenusPinned
+                && unlimitedCanvasBudget == that.unlimitedCanvasBudget
                 && dockPosition.equals(that.dockPosition);
     }
 
@@ -114,6 +130,8 @@ public final class MenuPreferences {
         result = 31 * result + screenOnMode.hashCode();
         result = 31 * result + (powerOverlay ? 1 : 0);
         result = 31 * result + (parallelMenusPinned ? 1 : 0);
-        return 31 * result + dockPosition.hashCode();
+        result = 31 * result + dockPosition.hashCode();
+        result = 31 * result + (unlimitedCanvasBudget ? 1 : 0);
+        return result;
     }
 }

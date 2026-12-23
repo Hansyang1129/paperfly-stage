@@ -4,7 +4,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 final class CanvasBudget {
-    private static final long SESSION_PIXEL_BUDGET=40_000_000L;
+    static final long SESSION_PIXEL_BUDGET=40_000_000L;
+    /** High-performance mode: every window gets native pixels, memory permitting. */
+    static final long UNLIMITED_BUDGET=Long.MAX_VALUE;
     private final long limit;
     private long used;
     private final Map<Integer,Reservation> reservations=new HashMap<>();
