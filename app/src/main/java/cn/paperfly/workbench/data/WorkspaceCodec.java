@@ -54,6 +54,12 @@ public final class WorkspaceCodec {
             int version = (Integer) rawVersion;
             if (version < 1 || version > SCHEMA_VERSION) throw new IOException("工作台数据版本不受支持，请使用对应版本的 App");
             if (version == 25 || version == 26) {
+                JSONObject devMenu = root.optJSONObject("menuPreferences");
+                if (devMenu != null && devMenu.has("unlimitedCanvasBudget") && !devMenu.has("screenOnMode")) {
+                    // Document written by the local v1.4.5 budget test build (development schema 25).
+                    devMenu.put("screenOnMode", legacyScreenMode(devMenu, version).name());
+                    devMenu.remove("keepScreenOn");
+                }
                 migrateDevelopmentFields(root, version);
                 version = UNIFIED_PREFERENCES;
             }
