@@ -221,7 +221,8 @@ public final class StageMenuPresentationTest {
                 StageMenuPresentation.Command.DOCK_SETTINGS,
                 StageMenuPresentation.Command.KEEP_SCREEN_ON,
                 StageMenuPresentation.Command.POWER_OVERLAY,
-                StageMenuPresentation.Command.SHORTCUTS), commands(single.moreRows()));
+                StageMenuPresentation.Command.SHORTCUTS,
+                StageMenuPresentation.Command.CANVAS_BUDGET), commands(single.moreRows()));
 
         StageMenuPresentation multi = new StageMenuPresentation(true, true, false, false);
         assertEquals(Arrays.asList(
@@ -273,6 +274,20 @@ public final class StageMenuPresentationTest {
         assertEquals("跟随所有可见应用", StageMenuPresentation.screenOnLabel(ScreenOnMode.VISIBLE, 36));
         assertTrue(overlay.toggle);
         assertTrue(overlay.checked);
+    }
+
+    @Test public void canvasBudgetRowReflectsUnlimitedState() {
+        StageMenuPresentation limited = new StageMenuPresentation(
+                true, false, false, false, PlatformCapabilities.ANDROID_11, true, false, false,
+                ScreenOnMode.PRIMARY, false, true, WorkspaceStyle.DEFAULT, false, MenuSlots.DEFAULT, true, false);
+        StageMenuPresentation.Row limitedRow = row(limited, StageMenuPresentation.Command.CANVAS_BUDGET);
+        assertEquals("无预算限制", limitedRow.label);
+        assertTrue(limitedRow.toggle);
+        assertFalse(limitedRow.checked);
+        StageMenuPresentation unlimited = new StageMenuPresentation(
+                true, false, false, false, PlatformCapabilities.ANDROID_11, true, false, false,
+                ScreenOnMode.PRIMARY, false, true, WorkspaceStyle.DEFAULT, false, MenuSlots.DEFAULT, true, true);
+        assertTrue(row(unlimited, StageMenuPresentation.Command.CANVAS_BUDGET).checked);
     }
 
     @Test public void checkedButDisabledStateCardDoesNotUseAccent() {

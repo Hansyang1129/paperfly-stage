@@ -29,6 +29,7 @@ final class StageMenuPresentation {
         APPEARANCE,
         KEEP_SCREEN_ON,
         POWER_OVERLAY,
+        CANVAS_BUDGET,
         DOCK_VISIBLE,
         DOCK_SETTINGS,
         APP_COMBINATIONS,
@@ -243,7 +244,7 @@ final class StageMenuPresentation {
 
     StageMenuPresentation(boolean hasApp, boolean multiMember, boolean fullscreen, boolean railActive) {
         this(hasApp, multiMember, fullscreen, railActive, PlatformCapabilities.ANDROID_11, true, false, false,
-                ScreenOnMode.PRIMARY, false, true, WorkspaceStyle.DEFAULT, false, MenuSlots.DEFAULT, true);
+                ScreenOnMode.PRIMARY, false, true, WorkspaceStyle.DEFAULT, false, MenuSlots.DEFAULT, true, false);
     }
 
     StageMenuPresentation(boolean hasApp, boolean multiMember, boolean fullscreen, boolean railActive,
@@ -251,7 +252,7 @@ final class StageMenuPresentation {
                           boolean showPairAxis, ScreenOnMode screenOnMode, boolean powerOverlay,
                           boolean parallelMenusPinned, WorkspaceStyle style, boolean supportsTopRail) {
         this(hasApp, multiMember, fullscreen, railActive, sdkInt, cardCommands, parallelMode, showPairAxis,
-                screenOnMode, powerOverlay, parallelMenusPinned, style, supportsTopRail, MenuSlots.DEFAULT, true);
+                screenOnMode, powerOverlay, parallelMenusPinned, style, supportsTopRail, MenuSlots.DEFAULT, true, false);
     }
 
     StageMenuPresentation(boolean hasApp, boolean multiMember, boolean fullscreen, boolean railActive,
@@ -259,6 +260,15 @@ final class StageMenuPresentation {
                           boolean showPairAxis, ScreenOnMode screenOnMode, boolean powerOverlay,
                           boolean parallelMenusPinned, WorkspaceStyle style, boolean supportsTopRail,
                           MenuSlots slots, boolean dockVisible) {
+        this(hasApp, multiMember, fullscreen, railActive, sdkInt, cardCommands, parallelMode, showPairAxis,
+                screenOnMode, powerOverlay, parallelMenusPinned, style, supportsTopRail, slots, dockVisible, false);
+    }
+
+    StageMenuPresentation(boolean hasApp, boolean multiMember, boolean fullscreen, boolean railActive,
+                          int sdkInt, boolean cardCommands, boolean parallelMode,
+                          boolean showPairAxis, ScreenOnMode screenOnMode, boolean powerOverlay,
+                          boolean parallelMenusPinned, WorkspaceStyle style, boolean supportsTopRail,
+                          MenuSlots slots, boolean dockVisible, boolean unlimitedBudget) {
         boolean canReturnToPhysical = PlatformCapabilities.supportsWindowTransactions(sdkInt);
         this.parallelMode = parallelMode;
         this.hasApp = hasApp;
@@ -349,6 +359,7 @@ final class StageMenuPresentation {
                     cardCommands, parallelMode, canReturnToPhysical, screenOnMode, powerOverlay, parallelMenusPinned);
             if (fallback != null) more.add(fallback);
         }
+        more.add(new Row(Command.CANVAS_BUDGET, "无预算限制", null, "所有窗口按原生像素分配画布，不再受 40MP 预算限制", true, unlimitedBudget, true, false));
         this.moreRows = Collections.unmodifiableList(more);
 
         quick.add(new Row(Command.MORE_SETTINGS, "更多设置", null, moreSummary(more), false, false, true, false));

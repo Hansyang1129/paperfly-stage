@@ -440,6 +440,25 @@ public class WorkspaceRepositoryTest {
         assertFalse(reopened.menuPreferences.touchGesturesEnabled);
     }
 
+    @Test public void schemaThirtyTwoPersistsUnlimitedCanvasBudgetAndOlderSchemasDefaultItOff() throws Exception {
+        WorkspaceLibrary initial = new WorkspaceRepository(new Disk()).load();
+        MenuPreferences enabled = initial.menuPreferences
+                .withUnlimitedCanvasBudget(true)
+                .withScreenOnMode(MenuPreferences.ScreenOnMode.ALWAYS);
+        String encoded = codec.encode(initial.withMenuPreferences(enabled));
+        JSONObject document = new JSONObject(encoded);
+        assertEquals(WorkspaceCodec.SCHEMA_VERSION, document.getInt("schemaVersion"));
+        assertTrue(document.getJSONObject("menuPreferences").getBoolean("unlimitedCanvasBudget"));
+        assertTrue(codec.decode(encoded).menuPreferences.unlimitedCanvasBudget);
+
+        JSONObject v31 = cn.paperfly.workbench.LegacyWorkspaceFixture.downgrade(document, 31);
+        assertEquals(31, v31.getInt("schemaVersion"));
+        assertFalse(v31.getJSONObject("menuPreferences").has("unlimitedCanvasBudget"));
+        WorkspaceLibrary migrated = codec.decode(v31.toString());
+        assertFalse(migrated.menuPreferences.unlimitedCanvasBudget);
+        assertEquals(MenuPreferences.ScreenOnMode.ALWAYS, migrated.menuPreferences.screenOnMode);
+    }
+
     @Test public void schemaNineteenMigratesRailHiddenToFalseAndSchemaTwentyPersistsAndValidatesIt() throws Exception {
         Disk disk = new Disk();
         WorkspaceLibrary initial = codec.migrateLegacy("[\"a/.Main\",\"b/.Main\"]");
@@ -1776,7 +1795,7 @@ public class WorkspaceRepositoryTest {
             assertEquals(original, disk.document);
             disk.fail = false;
             WorkspaceLibrary migrated = repo.load();
-            assertEquals(33, new JSONObject(disk.document).getInt("schemaVersion"));
+            assertEquals(WorkspaceCodec.SCHEMA_VERSION, new JSONObject(disk.document).getInt("schemaVersion"));
             assertEquals(WorkspaceStyle.CARDS_CUSTOM, migrated.current.style.cardMode);
             assertEquals(143, migrated.current.style.customPortraitRailDp);
             MenuSlots expected = rail ? MenuSlots.DEFAULT : MenuSlots.DEFAULT

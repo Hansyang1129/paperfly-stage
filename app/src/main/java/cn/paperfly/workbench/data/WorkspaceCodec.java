@@ -38,7 +38,8 @@ public final class WorkspaceCodec {
     private static final int PARALLEL_DOCK_POSITION = 30;
     private static final int PARALLEL_LAYOUTS = 31;
     private static final int CUSTOMIZATION_PREVIEW = 32;
-    public static final int SCHEMA_VERSION = 33;
+    private static final int UNLIMITED_CANVAS_BUDGET = 34;
+    public static final int SCHEMA_VERSION = UNLIMITED_CANVAS_BUDGET;
 
     public WorkspaceLibrary decode(String json) throws IOException {
         return decode(json, (Supplier<Map<Integer, String>>) Collections::emptyMap);
@@ -264,7 +265,8 @@ public final class WorkspaceCodec {
                 readDockPosition(value, version),
                 hasPinnedMenus ? requiredBoolean(value, "parallelMenusPinned")
                         : MenuPreferences.DEFAULT.parallelMenusPinned,
-                hasMenuSlots ? readMenuSlots(value.getJSONObject("menuSlots")) : MenuSlots.DEFAULT);
+                hasMenuSlots ? readMenuSlots(value.getJSONObject("menuSlots")) : MenuSlots.DEFAULT,
+                version >= UNLIMITED_CANVAS_BUDGET && requiredBoolean(value, "unlimitedCanvasBudget"));
     }
 
     private MenuSlots readMenuSlots(JSONObject value) throws JSONException {
@@ -310,7 +312,8 @@ public final class WorkspaceCodec {
                 .put("parallelMenusPinned", preferences.parallelMenusPinned)
                 .put("menuSlots", writeMenuSlots(preferences.slots))
                 .put("parallelDockRight", preferences.dockPosition.right())
-                .put("parallelDockHeightPermille", preferences.dockPosition.heightPermille());
+                .put("parallelDockHeightPermille", preferences.dockPosition.heightPermille())
+                .put("unlimitedCanvasBudget", preferences.unlimitedCanvasBudget);
     }
 
     private boolean requiredBoolean(JSONObject value, String key) throws JSONException {
