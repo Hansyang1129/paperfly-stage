@@ -3250,9 +3250,15 @@ public final class StageActivity extends Activity {
                 snapshot.getXPrecision(),snapshot.getYPrecision(),snapshot.getDeviceId(),
                 snapshot.getEdgeFlags(),snapshot.getSource(),snapshot.getFlags());
     }
+    /** Bottom dead zone: transient voice/help overlays sit near the bottom edge; never start grab there. */
+    private static final float TRANSFER_BOTTOM_DEAD_ZONE=0.20f;
     /** Long-press on the IME surface (e.g. the voice-input key) is the keyboard's; don't start transfer grab/stash. */
     private static boolean imeOwnsTransferTouch(AppWindow w,float canvasY){
-        if(w==null||!w.portraitImeVisible)return false;
+        if(w==null)return false;
+        // Blunt shield: the bottom ~20% of the canvas never starts the long-press grab.
+        // Voice-hold hints and other transient bottom overlays are otherwise grabbed as text.
+        if(w.canvasHeight>0&&canvasY>=w.canvasHeight*(1f-TRANSFER_BOTTOM_DEAD_ZONE))return true;
+        if(!w.portraitImeVisible)return false;
         if(w.canvasHeight<=0||w.imeInsetTop>=1f)return true; // IME visible but frame unknown: stay conservative.
         return canvasY>=w.imeInsetTop*w.canvasHeight;
     }
