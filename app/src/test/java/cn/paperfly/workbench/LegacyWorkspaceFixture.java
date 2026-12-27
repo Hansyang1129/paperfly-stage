@@ -81,6 +81,7 @@ public final class LegacyWorkspaceFixture {
    }
   }
   if(version<22)root.remove("imeWidthCompat");
+  if(version<46&&root.has("menuPreferences"))root.getJSONObject("menuPreferences").remove("unlimitedCanvasBudget");
   if(version<21&&root.has("menuPreferences"))root.getJSONObject("menuPreferences").remove("powerOverlay");
   if(version<19&&root.has("menuPreferences"))root.getJSONObject("menuPreferences").remove("keepScreenOn");
   if(version<18)root.remove("reloadAppPolicy");

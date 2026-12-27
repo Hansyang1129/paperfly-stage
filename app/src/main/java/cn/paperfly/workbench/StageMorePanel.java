@@ -35,6 +35,7 @@ final class StageMorePanel {
         void keepScreenOn();
         void powerOverlay();
         default void setPowerOverlay(boolean enabled) { powerOverlay(); }
+        void canvasBudget();
         void shortcuts();
         void notificationRouting();
     }
@@ -211,6 +212,7 @@ final class StageMorePanel {
             case FLOATING_HUB_SETTINGS: return WorkbenchIcon.Kind.RENAME;
             case KEEP_SCREEN_ON: return WorkbenchIcon.Kind.SCREEN_ON;
             case POWER_OVERLAY: return WorkbenchIcon.Kind.LIVE;
+            case CANVAS_BUDGET: return WorkbenchIcon.Kind.APPEARANCE;
             case NOTIFICATION_ROUTING: return WorkbenchIcon.Kind.SHORTCUT;
             case SHORTCUTS: return WorkbenchIcon.Kind.KEYBOARD;
             default: return WorkbenchIcon.Kind.APPS;
@@ -234,6 +236,7 @@ final class StageMorePanel {
             case FLOATING_HUB_SETTINGS: return actions::floatingHub;
             case KEEP_SCREEN_ON: return actions::keepScreenOn;
             case POWER_OVERLAY: return actions::powerOverlay;
+            case CANVAS_BUDGET: return actions::canvasBudget;
             case NOTIFICATION_ROUTING: return actions::notificationRouting;
             case SHORTCUTS: return actions::shortcuts;
             default: return null;

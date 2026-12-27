@@ -58,7 +58,8 @@ public final class WorkspaceCodec {
     private static final int FLOATING_HUB_ENLARGE_ACTION = 43;
     private static final int TWO_FINGER_DRAG = 44;
     private static final int DESKTOP_SHORTCUTS = 45;
-    public static final int SCHEMA_VERSION = DESKTOP_SHORTCUTS;
+    private static final int UNLIMITED_CANVAS_BUDGET = 46;
+    public static final int SCHEMA_VERSION = UNLIMITED_CANVAS_BUDGET;
 
     public WorkspaceLibrary decode(String json) throws IOException {
         return decode(json, (Supplier<Map<Integer, String>>) Collections::emptyMap);
@@ -459,6 +460,8 @@ public final class WorkspaceCodec {
                 : DeepPressDragConfig.DEFAULT;
         boolean hyperLandscapeVertical = version >= HYPER_LANDSCAPE_VERTICAL
                 && requiredBoolean(value, "hyperLandscapeVertical");
+        boolean unlimitedCanvasBudget = version >= UNLIMITED_CANVAS_BUDGET
+                && requiredBoolean(value, "unlimitedCanvasBudget");
         return new MenuPreferences(
                 requiredBoolean(value, "railKeepActive"),
                 requiredBoolean(value, "workspaceFullscreen"),
@@ -475,7 +478,8 @@ public final class WorkspaceCodec {
                 appPicker,
                 defaultWorkspaceMode,
                 deepPressDrag,
-                hyperLandscapeVertical);
+                hyperLandscapeVertical,
+                unlimitedCanvasBudget);
     }
 
     private DeepPressDragConfig readDeepPressDrag(JSONObject obj, int version) throws JSONException {
@@ -667,7 +671,8 @@ public final class WorkspaceCodec {
                         .put("enabled", preferences.deepPressDrag.enabled)
                         .put("holdDurationMs", preferences.deepPressDrag.holdDurationMs)
                         .put("twoFingerDrag", preferences.deepPressDrag.twoFingerDrag))
-                .put("hyperLandscapeVertical", preferences.hyperLandscapeVertical);
+                .put("hyperLandscapeVertical", preferences.hyperLandscapeVertical)
+                .put("unlimitedCanvasBudget", preferences.unlimitedCanvasBudget);
     }
 
     private boolean requiredBoolean(JSONObject value, String key) throws JSONException {

@@ -34,6 +34,7 @@ public final class MenuPreferences {
     public final WorkspaceMode defaultWorkspaceMode;
     public final DeepPressDragConfig deepPressDrag;
     public final boolean hyperLandscapeVertical;
+    public final boolean unlimitedCanvasBudget;
 
     public MenuPreferences(boolean railKeepActive, boolean workspaceFullscreen,
                            boolean parallelMode, boolean touchGesturesEnabled) {
@@ -149,6 +150,18 @@ public final class MenuPreferences {
                            FloatingHubConfig floatingHub, AppPickerPreferences appPicker,
                            WorkspaceMode defaultWorkspaceMode, DeepPressDragConfig deepPressDrag,
                            boolean hyperLandscapeVertical) {
+        this(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode,
+                powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub,
+                appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, false);
+    }
+
+    public MenuPreferences(boolean railKeepActive, boolean workspaceFullscreen,
+                           WorkspaceMode workspaceMode, boolean touchGesturesEnabled,
+                           ScreenOnMode screenOnMode, boolean powerOverlay, DockPosition dockPosition,
+                           boolean parallelMenusPinned, MenuSlots slots, NotificationTargets notificationTargets,
+                           FloatingHubConfig floatingHub, AppPickerPreferences appPicker,
+                           WorkspaceMode defaultWorkspaceMode, DeepPressDragConfig deepPressDrag,
+                           boolean hyperLandscapeVertical, boolean unlimitedCanvasBudget) {
         this.notificationTargets = Objects.requireNonNull(notificationTargets, "Invalid notification targets");
         this.dockPosition = Objects.requireNonNull(dockPosition, "Invalid Dock position");
         this.parallelMenusPinned = parallelMenusPinned;
@@ -165,6 +178,7 @@ public final class MenuPreferences {
         this.defaultWorkspaceMode = defaultWorkspaceMode;
         this.deepPressDrag = Objects.requireNonNull(deepPressDrag, "Invalid deepPressDrag");
         this.hyperLandscapeVertical = hyperLandscapeVertical;
+        this.unlimitedCanvasBudget = unlimitedCanvasBudget;
     }
 
     /** Mode to use on a fresh workspace entry: fixed default when configured, otherwise the last active mode. */
@@ -174,18 +188,18 @@ public final class MenuPreferences {
 
     public MenuPreferences withRailKeepActive(boolean value) {
         return railKeepActive == value ? this
-                : new MenuPreferences(value, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                : new MenuPreferences(value, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withWorkspaceFullscreen(boolean value) {
         return workspaceFullscreen == value ? this
-                : new MenuPreferences(railKeepActive, value, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                : new MenuPreferences(railKeepActive, value, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withWorkspaceMode(WorkspaceMode value) {
         Objects.requireNonNull(value, "Invalid workspace mode");
         return workspaceMode == value ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, value, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, value, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withParallelMode(boolean value) {
@@ -194,74 +208,81 @@ public final class MenuPreferences {
 
     public MenuPreferences withTouchGesturesEnabled(boolean value) {
         return touchGesturesEnabled == value ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, value, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, value, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withScreenOnMode(ScreenOnMode value) {
         Objects.requireNonNull(value, "Invalid screenOnMode");
         return screenOnMode == value ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, value, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, value, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withPowerOverlay(boolean value) {
         return powerOverlay == value ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, value, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, value, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withDockPosition(DockPosition value) {
         Objects.requireNonNull(value, "Invalid Dock position");
         return dockPosition.equals(value) ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, value, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, value, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withParallelMenusPinned(boolean value) {
         return parallelMenusPinned == value ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, value, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, value, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withSlots(MenuSlots value) {
         Objects.requireNonNull(value, "Invalid menu slots");
         return slots.equals(value) ? this
-                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, value, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled, screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, value, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withNotificationTargets(NotificationTargets value) {
         return notificationTargets.equals(value) ? this
                 : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled,
-                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, value, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, value, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withFloatingHub(FloatingHubConfig value) {
         Objects.requireNonNull(value, "Invalid floatingHub");
         return floatingHub.equals(value) ? this
                 : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled,
-                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, value, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, value, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withAppPicker(AppPickerPreferences value) {
         Objects.requireNonNull(value, "Invalid appPicker");
         return appPicker.equals(value) ? this
                 : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled,
-                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, value, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical);
+                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, value, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withDefaultWorkspaceMode(WorkspaceMode value) {
         return defaultWorkspaceMode == value ? this
                 : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled,
-                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, value, deepPressDrag, hyperLandscapeVertical);
+                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, value, deepPressDrag, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withDeepPressDrag(DeepPressDragConfig value) {
         Objects.requireNonNull(value, "Invalid deepPressDrag");
         return deepPressDrag.equals(value) ? this
                 : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled,
-                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, value, hyperLandscapeVertical);
+                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, value, hyperLandscapeVertical, unlimitedCanvasBudget);
     }
 
     public MenuPreferences withHyperLandscapeVertical(boolean value) {
         return hyperLandscapeVertical == value ? this
                 : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled,
-                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, value);
+                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets, floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, value, unlimitedCanvasBudget);
+    }
+
+    public MenuPreferences withUnlimitedCanvasBudget(boolean value) {
+        return unlimitedCanvasBudget == value ? this
+                : new MenuPreferences(railKeepActive, workspaceFullscreen, workspaceMode, touchGesturesEnabled,
+                        screenOnMode, powerOverlay, dockPosition, parallelMenusPinned, slots, notificationTargets,
+                        floatingHub, appPicker, defaultWorkspaceMode, deepPressDrag, hyperLandscapeVertical, value);
     }
 
     @Override
@@ -283,7 +304,8 @@ public final class MenuPreferences {
                 && appPicker.equals(that.appPicker)
                 && defaultWorkspaceMode == that.defaultWorkspaceMode
                 && deepPressDrag.equals(that.deepPressDrag)
-                && hyperLandscapeVertical == that.hyperLandscapeVertical;
+                && hyperLandscapeVertical == that.hyperLandscapeVertical
+                && unlimitedCanvasBudget == that.unlimitedCanvasBudget;
     }
 
     @Override
@@ -303,6 +325,7 @@ public final class MenuPreferences {
         result = 31 * result + Objects.hashCode(defaultWorkspaceMode);
         result = 31 * result + deepPressDrag.hashCode();
         result = 31 * result + (hyperLandscapeVertical ? 1 : 0);
+        result = 31 * result + (unlimitedCanvasBudget ? 1 : 0);
         return result;
     }
 }

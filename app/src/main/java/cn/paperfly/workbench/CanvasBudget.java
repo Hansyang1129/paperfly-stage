@@ -4,7 +4,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 final class CanvasBudget {
-    private static final long SESSION_PIXEL_BUDGET=40_000_000L;
+    static final long SESSION_PIXEL_BUDGET=40_000_000L;
+    /** High-performance mode: every window gets native pixels, memory permitting. */
+    static final long UNLIMITED_BUDGET=Long.MAX_VALUE;
     private final long limit;
     private long used;
     private final Map<Integer,Reservation> reservations=new HashMap<>();
@@ -25,6 +27,7 @@ final class CanvasBudget {
     }
     /** Existing phone windows may grow on an external monitor. Never demote an unchanged buffer. */
     CanvasSize fitExternal(int windowId,CanvasSize size){
+        if(limit==UNLIMITED_BUDGET)return size;
         Reservation current=reservations.get(windowId);
         long pixels=(long)size.width*size.height;
         if(current!=null&&current.nativePixels

@@ -2763,7 +2763,7 @@ public class WorkspaceRepositoryTest {
             disk.fail = false;
             WorkspaceLibrary migrated = repo.load();
             assertEquals(1, disk.writes);
-            assertEquals(45, new JSONObject(disk.document).getInt("schemaVersion"));
+            assertEquals(WorkspaceCodec.SCHEMA_VERSION, new JSONObject(disk.document).getInt("schemaVersion"));
             assertEquals(!desktopPreview, migrated.menuPreferences.deepPressDrag.twoFingerDrag);
             assertEquals(900, migrated.menuPreferences.deepPressDrag.holdDurationMs);
             assertEquals(desktopPreview ? 1 : 0, migrated.desktopShortcuts.pins.size());
@@ -2803,5 +2803,20 @@ public class WorkspaceRepositoryTest {
         rejectWithoutWriting(v44);
         v44.put("desktopShortcuts", JSONObject.NULL);
         rejectWithoutWriting(v44);
+    }
+
+    @Test public void unlimitedCanvasBudgetPersistsAndOlderSchemasDefaultItOff() throws Exception {
+        WorkspaceLibrary initial = new WorkspaceRepository(new Disk()).load();
+        MenuPreferences enabled = initial.menuPreferences.withUnlimitedCanvasBudget(true);
+        String encoded = codec.encode(initial.withMenuPreferences(enabled));
+        JSONObject document = new JSONObject(encoded);
+        assertEquals(WorkspaceCodec.SCHEMA_VERSION, document.getInt("schemaVersion"));
+        assertTrue(document.getJSONObject("menuPreferences").getBoolean("unlimitedCanvasBudget"));
+        assertTrue(codec.decode(encoded).menuPreferences.unlimitedCanvasBudget);
+
+        JSONObject older = cn.paperfly.workbench.LegacyWorkspaceFixture.downgrade(document, 45);
+        assertEquals(45, older.getInt("schemaVersion"));
+        assertFalse(older.getJSONObject("menuPreferences").has("unlimitedCanvasBudget"));
+        assertFalse(codec.decode(older.toString()).menuPreferences.unlimitedCanvasBudget);
     }
 }

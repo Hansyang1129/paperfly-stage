@@ -91,6 +91,7 @@ final class StageMenu {
         void transferShelf();
         void keepScreenOn();
         void powerOverlay();
+        void canvasBudget();
         void shortcuts();
         default boolean hasExternalDisplay() { return false; }
         default void externalDisplay() {}
@@ -509,7 +510,7 @@ final class StageMenu {
                                   boolean multiMember, boolean railActive,
                                   boolean cardCommands, WorkspaceMode mode, boolean showPairAxis,
                                   ScreenOnMode screenOnMode, boolean powerOverlay, WorkspaceStyle style,
-                                  boolean supportsTopRail, Actions actions) {
+                                  boolean supportsTopRail, boolean unlimitedBudget, Actions actions) {
         Rect bounds = WindowCompat.currentWindowBounds(activity);
         WindowInsets insets = WindowCompat.currentWindowInsets(activity, activity.getWindow().getDecorView());
         Insets safe = WindowCompat.systemBarsAndCutoutInsets(insets);
@@ -518,7 +519,7 @@ final class StageMenu {
         int usableHeightDp = Math.round(Math.max(0, bounds.height() - safe.top - safe.bottom) / density);
         return create(activity, anchor, app, memory, powerSummary, powerColor, fullscreen,
                 multiMember, railActive, cardCommands, mode, showPairAxis, screenOnMode, powerOverlay,
-                style, supportsTopRail, usableWidthDp, usableHeightDp, actions);
+                style, supportsTopRail, usableWidthDp, usableHeightDp, unlimitedBudget, actions);
     }
 
     static WorkbenchDialog create(Activity activity, View anchor, String app, String memory,
@@ -526,7 +527,8 @@ final class StageMenu {
                                   boolean multiMember, boolean railActive,
                                   boolean cardCommands, WorkspaceMode mode, boolean showPairAxis,
                                   ScreenOnMode screenOnMode, boolean powerOverlay, WorkspaceStyle style,
-                                  boolean supportsTopRail, int usableWidthDp, int usableHeightDp, Actions actions) {
+                                  boolean supportsTopRail, int usableWidthDp, int usableHeightDp,
+                                  boolean unlimitedBudget, Actions actions) {
         WorkspaceMode resolved = mode == null ? WorkspaceMode.DEFAULT : mode;
         WorkspaceModeSpec modeSpec = WorkspaceModeSpec.of(resolved);
         boolean hasApp = app != null;
@@ -535,7 +537,7 @@ final class StageMenu {
         StageMenuPresentation presentation = new StageMenuPresentation(
                 hasApp, multiMember, fullscreen, railActive, android.os.Build.VERSION.SDK_INT, cardCommands,
                 resolved, showPairAxis, screenOnMode, powerOverlay, actions.parallelMenusPinned(), style, supportsTopRail,
-                actions.menuSlots(), actions.isDockVisible(), actions.isStageEnlarged(), layout);
+                actions.menuSlots(), actions.isDockVisible(), actions.isStageEnlarged(), layout, unlimitedBudget);
 
         boolean twoColumn = StageMenuPresentation.useTwoColumnLayout(usableWidthDp, usableHeightDp);
         StageMenuPresentation.DirectTab initialDrawer = StageMenuPresentation.shouldAutoExpandDirectControls(usableHeightDp, twoColumn)
@@ -1761,6 +1763,7 @@ final class StageMenu {
             case DOCK_SETTINGS: return WorkbenchIcon.Kind.DOCK;
             case KEEP_SCREEN_ON: return WorkbenchIcon.Kind.SCREEN_ON;
             case POWER_OVERLAY: return WorkbenchIcon.Kind.LIVE;
+            case CANVAS_BUDGET: return WorkbenchIcon.Kind.APPEARANCE;
             case SHORTCUTS: return WorkbenchIcon.Kind.KEYBOARD;
             case EXTERNAL_DISPLAY: return WorkbenchIcon.Kind.DISPLAY;
             case CUSTOMIZE_MENU: return WorkbenchIcon.Kind.RENAME;
@@ -1799,6 +1802,7 @@ final class StageMenu {
             case DOCK_SETTINGS: return actions::dock;
             case KEEP_SCREEN_ON: return actions::keepScreenOn;
             case POWER_OVERLAY: return actions::powerOverlay;
+            case CANVAS_BUDGET: return actions::canvasBudget;
             case SHORTCUTS: return actions::shortcuts;
             case EXTERNAL_DISPLAY: return actions::externalDisplay;
             case CUSTOMIZE_MENU: return actions::customizeMenu;
