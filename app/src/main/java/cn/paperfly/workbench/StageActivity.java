@@ -7039,6 +7039,11 @@ public final class StageActivity extends Activity {
             case HOME:
                 returnHome();
                 break;
+            case RESTART_WINDOW: {
+                AppWindow target=inputTarget();
+                if(target!=null)restartWindow(target);
+                break;
+            }
         }
     }
     private void showFloatingHubEditor(View anchor){
