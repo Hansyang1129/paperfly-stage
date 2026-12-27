@@ -91,6 +91,7 @@ final class StageMenu {
         void transferShelf();
         void keepScreenOn();
         void powerOverlay();
+        void restartWindow();
         void shortcuts();
         default boolean hasExternalDisplay() { return false; }
         default void externalDisplay() {}
@@ -1761,6 +1762,7 @@ final class StageMenu {
             case DOCK_SETTINGS: return WorkbenchIcon.Kind.DOCK;
             case KEEP_SCREEN_ON: return WorkbenchIcon.Kind.SCREEN_ON;
             case POWER_OVERLAY: return WorkbenchIcon.Kind.LIVE;
+            case RESTART_WINDOW: return WorkbenchIcon.Kind.REFRESH;
             case SHORTCUTS: return WorkbenchIcon.Kind.KEYBOARD;
             case EXTERNAL_DISPLAY: return WorkbenchIcon.Kind.DISPLAY;
             case CUSTOMIZE_MENU: return WorkbenchIcon.Kind.RENAME;
@@ -1799,6 +1801,7 @@ final class StageMenu {
             case DOCK_SETTINGS: return actions::dock;
             case KEEP_SCREEN_ON: return actions::keepScreenOn;
             case POWER_OVERLAY: return actions::powerOverlay;
+            case RESTART_WINDOW: return actions::restartWindow;
             case SHORTCUTS: return actions::shortcuts;
             case EXTERNAL_DISPLAY: return actions::externalDisplay;
             case CUSTOMIZE_MENU: return actions::customizeMenu;

@@ -7392,6 +7392,7 @@ public final class StageActivity extends Activity {
             public void transferShelf(){if(!ending&&transferController!=null)transferController.showShelf();}
             public void keepScreenOn(){showScreenOnPicker(anchor,()->windowMenu(anchor),"主菜单");}
             public void powerOverlay(){setPowerOverlayEnabled(!powerOverlayEnabled,true);}
+            public void restartWindow(){if(w!=null)StageActivity.this.restartWindow(w);}
             public void dock(){dockSettings(anchor,()->windowMenu(anchor),"主菜单");}public void shortcuts(){showShortcuts(anchor,()->windowMenu(anchor),"主菜单");}
             public boolean hasExternalDisplay(){return externalPresenter!=null&&externalPresenter.connected();}
             public void externalDisplay(){showExternalDisplaySettings(false,anchor,()->windowMenu(anchor));}

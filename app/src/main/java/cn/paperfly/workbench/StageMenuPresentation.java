@@ -45,6 +45,7 @@ final class StageMenuPresentation {
         TRANSFER_SHELF,
         KEEP_SCREEN_ON,
         POWER_OVERLAY,
+        RESTART_WINDOW,
         DOCK_VISIBLE,
         DOCK_SETTINGS,
         NOTIFICATION_ROUTING,
@@ -544,6 +545,10 @@ final class StageMenuPresentation {
                         : dockVisibleRow(dockVisible, fullscreen, stageEnlarged).withSlotIndex(slotIndex);
             case POWER_OVERLAY:
                 return powerOverlayRow(powerOverlay).withSlotIndex(slotIndex);
+            case RESTART_WINDOW:
+                return new Row(Command.RESTART_WINDOW, "重启窗口", null,
+                        hasApp ? "关闭并重新加载当前应用窗口" : "打开应用后可重启窗口",
+                        false, false, hasApp, false, slotIndex);
             case KEEP_SCREEN_ON:
                 boolean always = screenOnMode == ScreenOnMode.ALWAYS;
                 return new Row(Command.KEEP_SCREEN_ON, "息屏策略", always ? "常亮" : "自动",
