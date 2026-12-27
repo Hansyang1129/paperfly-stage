@@ -3166,11 +3166,16 @@ public final class StageActivity extends Activity {
             forwardVerified(w,toForward);
             if(transferController!=null){
                 if(down&&event.getPointerCount()==1){
-                    boolean local=!externalStageActive();
-                    if(local&&scene!=null)scene.getLocationOnScreen(transferSceneLoc);
-                    float sx=windowTouchSceneX(w,event),sy=windowTouchSceneY(w,event);
-                    transferController.onWindowTouchDown(w.display,w.windowId,w.packageName,sx,sy,
-                            Math.round(toForward.getX()),Math.round(toForward.getY()),event,local,scrollLink.contains(w));
+                    if(imeOwnsTransferTouch(w,toForward.getY())){
+                        // Long-press on the IME surface belongs to the keyboard (e.g. voice input), not transfer grab/stash.
+                        transferController.onWindowTouchEnd();
+                    }else{
+                        boolean local=!externalStageActive();
+                        if(local&&scene!=null)scene.getLocationOnScreen(transferSceneLoc);
+                        float sx=windowTouchSceneX(w,event),sy=windowTouchSceneY(w,event);
+                        transferController.onWindowTouchDown(w.display,w.windowId,w.packageName,sx,sy,
+                                Math.round(toForward.getX()),Math.round(toForward.getY()),event,local,scrollLink.contains(w));
+                    }
                 }else if(action==MotionEvent.ACTION_MOVE){
                     if(event.getPointerCount()>1)transferController.onWindowTouchEnd();
                     else transferController.onWindowTouchMove(windowTouchSceneX(w,event),windowTouchSceneY(w,event));
@@ -3244,6 +3249,12 @@ public final class StageActivity extends Activity {
                 indices.length,props,coords,snapshot.getMetaState(),snapshot.getButtonState(),
                 snapshot.getXPrecision(),snapshot.getYPrecision(),snapshot.getDeviceId(),
                 snapshot.getEdgeFlags(),snapshot.getSource(),snapshot.getFlags());
+    }
+    /** Long-press on the IME surface (e.g. the voice-input key) is the keyboard's; don't start transfer grab/stash. */
+    private static boolean imeOwnsTransferTouch(AppWindow w,float canvasY){
+        if(w==null||!w.portraitImeVisible)return false;
+        if(w.canvasHeight<=0||w.imeInsetTop>=1f)return true; // IME visible but frame unknown: stay conservative.
+        return canvasY>=w.imeInsetTop*w.canvasHeight;
     }
     private void forwardVerified(AppWindow w,MotionEvent event){
         try{if(service!=null&&w.display>=0)w.touchSender.send(service,w.display,event,session);}
