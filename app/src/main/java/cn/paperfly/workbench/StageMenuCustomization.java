@@ -70,6 +70,7 @@ final class StageMenuCustomization {
             MenuSlotAction.WORKSPACE_FULLSCREEN,
             MenuSlotAction.DOCK_VISIBLE,
             MenuSlotAction.POWER_OVERLAY,
+            MenuSlotAction.CANVAS_BUDGET,
             MenuSlotAction.KEEP_SCREEN_ON,
             MenuSlotAction.OPEN_ON_PHYSICAL,
             MenuSlotAction.SPLIT_OR_LAYOUT,
@@ -85,6 +86,7 @@ final class StageMenuCustomization {
             MenuSlotAction.PIN_PARALLEL_MENUS,
             MenuSlotAction.DOCK_VISIBLE,
             MenuSlotAction.POWER_OVERLAY,
+            MenuSlotAction.CANVAS_BUDGET,
             MenuSlotAction.KEEP_SCREEN_ON,
             MenuSlotAction.OPEN_ON_PHYSICAL,
             MenuSlotAction.APP_COMBINATIONS,
@@ -101,6 +103,7 @@ final class StageMenuCustomization {
             MenuSlotAction.RAIL_ACTIVITY,
             MenuSlotAction.DOCK_VISIBLE,
             MenuSlotAction.POWER_OVERLAY,
+            MenuSlotAction.CANVAS_BUDGET,
             MenuSlotAction.KEEP_SCREEN_ON,
             MenuSlotAction.SPLIT_OR_LAYOUT,
             MenuSlotAction.NEW_WINDOW,
@@ -197,6 +200,7 @@ final class StageMenuCustomization {
             case PIN_PARALLEL_MENUS:
             case DOCK_VISIBLE:
             case POWER_OVERLAY:
+            case CANVAS_BUDGET:
             case KEEP_SCREEN_ON:
                 return Category.TOGGLE;
             case OPEN_ON_PHYSICAL:
@@ -225,6 +229,7 @@ final class StageMenuCustomization {
             case PIN_PARALLEL_MENUS: return "三点常驻";
             case DOCK_VISIBLE: return "Dock 显示";
             case POWER_OVERLAY: return "功耗浮标";
+            case CANVAS_BUDGET: return "无预算限制";
             case KEEP_SCREEN_ON: return "息屏策略";
             case SPLIT_OR_LAYOUT: return multiMember ? "分屏与布局" : "分屏卡片";
             case NEW_WINDOW: return "多开窗口";
@@ -248,6 +253,7 @@ final class StageMenuCustomization {
             case PIN_PARALLEL_MENUS: return "控制多任务窗口三点按钮始终显示或随 Dock 显示";
             case DOCK_VISIBLE: return target.isParallel() ? "关闭菜单并展开或收起 Dock" : "原地一键显示或隐藏底部 Dock 栏";
             case POWER_OVERLAY: return "在角落悬浮显示实时功耗与温度";
+            case CANVAS_BUDGET: return "所有窗口按原生像素分配画布，不再受 40MP 预算限制";
             case KEEP_SCREEN_ON: return "切换跟随主应用、所有可见应用或始终常亮";
             case SPLIT_OR_LAYOUT: return "合并其他应用到主卡，或切换分屏/自由布局";
             case NEW_WINDOW: return "为当前单应用独立新建一个同应用窗口";

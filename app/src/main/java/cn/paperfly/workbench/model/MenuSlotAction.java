@@ -8,6 +8,7 @@ public enum MenuSlotAction {
     PIN_PARALLEL_MENUS,
     DOCK_VISIBLE,
     POWER_OVERLAY,
+    CANVAS_BUDGET,
     KEEP_SCREEN_ON,
     SPLIT_OR_LAYOUT,
     NEW_WINDOW,
@@ -26,6 +27,7 @@ public enum MenuSlotAction {
             case WORKSPACE_FULLSCREEN:
             case DOCK_VISIBLE:
             case POWER_OVERLAY:
+            case CANVAS_BUDGET:
             case KEEP_SCREEN_ON:
             case SPLIT_OR_LAYOUT:
             case NEW_WINDOW:
@@ -47,6 +49,7 @@ public enum MenuSlotAction {
             case OPEN_ON_PHYSICAL:
             case DOCK_VISIBLE:
             case POWER_OVERLAY:
+            case CANVAS_BUDGET:
             case KEEP_SCREEN_ON:
             case APP_COMBINATIONS:
             case APPEARANCE:
@@ -67,6 +70,7 @@ public enum MenuSlotAction {
             case RAIL_ACTIVITY:
             case DOCK_VISIBLE:
             case POWER_OVERLAY:
+            case CANVAS_BUDGET:
             case KEEP_SCREEN_ON:
             case SPLIT_OR_LAYOUT:
             case NEW_WINDOW:

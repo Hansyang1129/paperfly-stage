@@ -384,7 +384,7 @@ final class StageMenuPresentation {
                 MenuSlotAction action = parallel ? resolvedSlots.parallelHero(i) : resolvedSlots.stageHero(i);
                 if (!StageMenuCustomization.isSupportedOnSdk(action, sdkInt)) continue;
                 Row hero = buildHeroRow(action, i, hasApp, multiMember, fullscreen, railActive, sdkInt,
-                        cardCommands, parallel, screenOnMode, powerOverlay, parallelMenusPinned, dockVisible, this.stageEnlarged);
+                        cardCommands, parallel, screenOnMode, powerOverlay, parallelMenusPinned, dockVisible, this.stageEnlarged, unlimitedBudget);
                 if (hero != null) {
                     heroes.add(hero);
                     heroActions.add(action);
@@ -540,7 +540,7 @@ final class StageMenuPresentation {
     private static Row buildHeroRow(MenuSlotAction action, int slotIndex, boolean hasApp, boolean multiMember,
                                     boolean fullscreen, boolean railActive, int sdkInt, boolean cardCommands,
                                     boolean parallelMode, ScreenOnMode screenOnMode, boolean powerOverlay,
-                                    boolean parallelMenusPinned, boolean dockVisible, boolean stageEnlarged) {
+                                    boolean parallelMenusPinned, boolean dockVisible, boolean stageEnlarged, boolean unlimitedBudget) {
         switch (action) {
             case OPEN_ON_PHYSICAL:
                 return new Row(Command.OPEN_ON_PHYSICAL, "切回原屏", null,
@@ -557,6 +557,10 @@ final class StageMenuPresentation {
                         : dockVisibleRow(dockVisible, fullscreen, stageEnlarged).withSlotIndex(slotIndex);
             case POWER_OVERLAY:
                 return powerOverlayRow(powerOverlay).withSlotIndex(slotIndex);
+            case CANVAS_BUDGET:
+                return new Row(Command.CANVAS_BUDGET, "无预算限制", null,
+                        unlimitedBudget ? "已开启 · 所有窗口原生像素画布" : "40MP 预算 · 超限窗口回退 1920",
+                        true, unlimitedBudget, true, false, slotIndex);
             case KEEP_SCREEN_ON:
                 boolean always = screenOnMode == ScreenOnMode.ALWAYS;
                 return new Row(Command.KEEP_SCREEN_ON, "息屏策略", always ? "常亮" : "自动",
