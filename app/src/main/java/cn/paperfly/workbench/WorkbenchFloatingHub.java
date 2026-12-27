@@ -275,6 +275,7 @@ final class WorkbenchFloatingHub extends FrameLayout {
             case BACK_APP: return WorkbenchIcon.Kind.BACK;
             case TRANSFER_SHELF: return WorkbenchIcon.Kind.CLIPBOARD;
             case HOME: return WorkbenchIcon.Kind.EXIT;
+            case CANVAS_BUDGET: return WorkbenchIcon.Kind.APPEARANCE;
             case MENU:
             default: return WorkbenchIcon.Kind.MENU;
         }

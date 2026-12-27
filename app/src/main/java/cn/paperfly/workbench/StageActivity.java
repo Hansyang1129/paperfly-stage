@@ -7040,6 +7040,9 @@ public final class StageActivity extends Activity {
             case HOME:
                 returnHome();
                 break;
+            case CANVAS_BUDGET:
+                toggleCanvasBudget();
+                break;
         }
     }
     private void showFloatingHubEditor(View anchor){
