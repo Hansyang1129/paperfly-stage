@@ -170,6 +170,15 @@ final class StageSettingsSpec {
                                 s.powerOverlayEnabled ? "已开启" : "已关闭",
                                 s.powerOverlayEnabled, true, s.powerOverlayEnabled, true));
                         break;
+                    case CANVAS_BUDGET:
+                        displayPower.add(new Item(
+                                row.command,
+                                "无预算限制",
+                                "画布内存预算",
+                                "所有窗口按原生像素分配画布，不再受 40MP 预算限制",
+                                row.checked ? "已开启" : "已关闭",
+                                row.checked, true, row.checked, row.enabled));
+                        break;
                     case EXTERNAL_DISPLAY:
                         displayPower.add(new Item(
                                 row.command,
